@@ -19,8 +19,9 @@ the following upstream projects:
   IMS/APN feature matrix (VoLTE/VoWiFi/VoNR/ViLTE/UT/USSD/5G) used as a
   feature reference. No source code was copied; the feature catalog in
   `ImsFeatures.java` is original code against public Android CarrierConfig
-  keys. Its 1,822-profile carrier APN database is **not** included;
-  see `docs/UPSTREAMS.md` for the sync plan.
+  keys. Its carrier APN database (extracted from vendor firmware) is
+  **not** included; the built-in carrier database below is generated from
+  public AOSP data instead.
 - **carrier-ims-for-pixel** by ryfineZ (Apache License 2.0) —
   https://github.com/ryfineZ/carrier-ims-for-pixel
   TikTok network-fix and captive-portal-fix feature ideas. No Apache-2.0
@@ -40,3 +41,11 @@ the following upstream projects:
 
 Shizuku (https://github.com/HSSkyBoy/Shizuku) is used at runtime for privilege
 activation and is not bundled with this project.
+
+- **Built-in carrier database** (`assets/carrier_db.json.gz`): generated
+  from Android Open Source Project data — `apns-full-conf.xml`
+  (device/sample), CarrierConfig assets (packages/apps/CarrierConfig) and
+  the MCC table (frameworks/opt/telephony) — all Apache License 2.0,
+  Copyright The Android Open Source Project. The generic fallback profile
+  follows GSMA TS.32 concepts; User-Agent / EVS templates are
+  vendor-neutral originals. No vendor firmware data is included.

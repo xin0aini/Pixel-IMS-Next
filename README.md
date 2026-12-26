@@ -63,6 +63,10 @@ Detection is per SIM — nothing is hardcoded.
   vivo / Samsung CN) with read-back verification and a built-in
   latency test — results shown per server, color-coded fastest to
   slowest, so you can pick the quickest reachable endpoint.
+- **Carrier profile database**: 1,705 built-in carrier profiles from
+  public AOSP data; each SIM page auto-matches its carrier and shows
+  capability tags and APNs. Display
+  only for now — nothing is written.
 
 ### Interface
 Jetpack Compose animated interface: splash animation, elastic
@@ -106,8 +110,12 @@ versions are tracked in [docs/upstreams.json](docs/upstreams.json).
   is based on.
 - **pixel-ims-apn-tuner** by 4plashy-disprized (MIT) —
   https://github.com/4plashy-disprized/pixel-ims-apn-tuner
-  IMS feature-matrix reference. Its carrier APN database, User-Agent
-  templates and EVS parameter sets are **not** included yet.
+  IMS feature-matrix reference. Its carrier APN database (extracted from
+  vendor firmware) is **not** included; this app's built-in carrier
+  database is generated from public AOSP data instead
+  (apns-full-conf.xml + CarrierConfig + MCC table, Apache-2.0), with a
+  GSMA TS.32 generic fallback profile and vendor-neutral User-Agent /
+  EVS templates.
 - **carrier-ims-for-pixel** by ryfineZ (Apache License 2.0) —
   https://github.com/ryfineZ/carrier-ims-for-pixel
   TikTok-fix and captive-portal-fix feature ideas, reimplemented from

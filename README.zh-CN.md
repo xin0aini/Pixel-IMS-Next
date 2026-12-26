@@ -54,6 +54,9 @@ VoLTE、VoWiFi、VoNR、ViLTE、UT、Cross-SIM、漫游 WFC、USSD over IMS、
   Cloudflare / GrapheneOS / Xiaomi / Huawei / vivo / Samsung CN），
   写入后读回验证，内置测速——延迟按快慢颜色高亮显示在每个
   服务器上，方便选最快可达的。
+- **运营商档案库**：内置 1,705 条全球运营商档案（AOSP 公开数据），
+  卡页自动匹配本卡运营商并显示能力标签与 APN；
+  目前仅展示，不写入设置。
 
 ### 界面
 Jetpack Compose 动画界面：启动动画、弹性按钮与开关、药丸弹窗
@@ -89,8 +92,11 @@ pin 见 [docs/upstreams.json](docs/upstreams.json)。
   本项目所基于的跨卡 / iwlan VPN 排除原始实现。
 - **pixel-ims-apn-tuner**（4plashy-disprized，MIT）—
   https://github.com/4plashy-disprized/pixel-ims-apn-tuner
-  IMS 功能矩阵参考。其运营商 APN 数据库、User-Agent 模板与 EVS
-  参数集**尚未**包含。
+  IMS 功能矩阵参考。其运营商 APN 数据库（提取自厂商固件）**未**
+  包含；本 app 内置的运营商档案库改由 AOSP 公开数据生成
+  （apns-full-conf.xml + CarrierConfig + MCC 表，Apache-2.0），
+  通用兜底档案遵循 GSMA TS.32 思路，User-Agent / EVS 为厂商中立
+  模板。
 - **carrier-ims-for-pixel**（ryfineZ，Apache License 2.0）—
   https://github.com/ryfineZ/carrier-ims-for-pixel
   TikTok 修复与网络验证修复的功能思路，全部重新实现；

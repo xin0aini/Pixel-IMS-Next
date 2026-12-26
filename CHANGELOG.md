@@ -6,6 +6,10 @@ workflow builds the signed APK with that version name, and `versionCode` is
 derived from it (0.1.0 → 100, 0.1.1 → 101) so updates install over the
 previous version.
 
+## 0.1.39 — 2026-12-26
+
+- 内置全球运营商 IMS 档案库（一期：匹配+展示，不写入）：数据来自 AOSP 公开数据（apns-full-conf.xml + CarrierConfig + MCC 表，Apache-2.0 已标注），1,705 条运营商档案（含 434 条 MVNO 规则）压缩后约 51 KB；卡页新增「运营商档案」卡，按 MCC/MNC + SPN/GID1/IMSI 前缀/ICCID 前缀/运营商 ID 自动匹配，显示名称、国家、能力标签（IMS/XCAP/MMS APN、VoLTE/VoWiFi 等）与上网/IMS APN；匹配不到时显示 GSMA TS.32 通用兜底档案；只使用自动匹配，不提供手动选择。本期不写入任何 APN/CarrierConfig 设置。
+
 ## 0.1.38 — 2026-12-26
 
 - 开关开启中不再回弹：点开后保持开启（乐观状态由 pending 保护，状态轮询与开启中的临时回读不再覆盖），只有开启失败（异常/错误事件/回读未确认/写入被拒）才回弹到原状态并在日志提示；成功后等状态刷新确认再解除保护，不连接基站等慢操作全程保持。

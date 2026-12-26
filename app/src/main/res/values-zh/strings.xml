@@ -196,4 +196,13 @@
     <string name="status_subtitle">当前网络已优化，通话质量稳定</string>
     <string name="captive_latency_title">验证服务器延迟</string>
     <string name="captive_latency_testing">测速中…</string>
+    <string name="carrier_profile">运营商档案</string>
+    <string name="carrier_profile_hint">内置 %1$d 家运营商数据库（AOSP 数据）。目前仅展示，不写入任何设置。</string>
+    <string name="carrier_match_mvno">MVNO 规则命中</string>
+    <string name="carrier_match_exact">自动匹配</string>
+    <string name="carrier_match_carrierid">运营商 ID 命中</string>
+    <string name="carrier_match_mccmnc">同 MCC/MNC，规则未确认</string>
+    <string name="carrier_match_generic">未匹配 — 使用 GSMA TS.32 通用兜底</string>
+    <string name="carrier_generic_name">通用档案（GSMA TS.32）</string>
+    <string name="carrier_apn_line">上网 APN %1$s · IMS APN %2$s</string>
 </resources>
