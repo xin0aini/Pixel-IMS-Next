@@ -78,6 +78,9 @@ on while a change is applying and only bounce back if it fails.
 
 ## Install
 
+**Supported devices:** the Pixel 10 series, running Android 17
+(stable) through the latest Android 18 beta.
+
 Download the signed APK from
 [Releases](https://github.com/xin0aini/Pixel-IMS-Next/releases),
 install [Shizuku](https://github.com/HSSkyBoy/Shizuku) (this maintained

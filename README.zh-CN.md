@@ -66,6 +66,9 @@ app 内检查 GitHub Releases 更新，界面支持简体中文与英语。
 
 ## 安装
 
+**支持设备：** Pixel 10 系列，系统为 Android 17 正式版到
+Android 18 最新测试版。
+
 从 [Releases](https://github.com/xin0aini/Pixel-IMS-Next/releases)
 下载签名 APK，安装 [Shizuku](https://github.com/HSSkyBoy/Shizuku)
 （推荐此维护分支——官方版本过于落后，Android 17+ 经常打不开）并启动，
