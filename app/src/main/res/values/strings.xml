@@ -85,6 +85,7 @@
     <string name="iwlan_excluded_hint">A system component, so Settings doesn\'t list it. Turning this on re-registers automatically.</string>
     <string name="carrier_list_hint">Advanced: write the carrier app list instead. This replaces VPN by Google\'s whole list, so list your own carrier apps too (iwlan is added for you).</string>
     <string name="carrier_list_button">Write carrier app list</string>
+    <string name="carrier_list_placeholder">One package name per line (commas work too)\ne.g. com.example.carrier</string>
     <string name="iwlan_label">iwlan (Wi-Fi Calling component)</string>
     <plurals name="excluded_count">
         <item quantity="one">%d app excluded</item>

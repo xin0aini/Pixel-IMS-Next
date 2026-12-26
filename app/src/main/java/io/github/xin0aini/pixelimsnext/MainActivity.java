@@ -85,6 +85,12 @@ public class MainActivity extends ComponentActivity {
     private volatile boolean settingsRunning;
     private final java.util.concurrent.atomic.AtomicInteger opsInFlight =
             new java.util.concurrent.atomic.AtomicInteger();
+    // Generation per switch key, so a slow earlier operation cannot
+    // clear the pending state of a newer toggle of the same switch.
+    private final java.util.Map<String, Long> pendingGen =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicLong pendingSeq =
+            new java.util.concurrent.atomic.AtomicLong();
     private TextView logView;
     private final StringBuilder logBuffer = new StringBuilder();
     private String carrierCsv = "";
@@ -262,8 +268,27 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void run(ServiceCall call) {
+        run(null, false, call);
+    }
+
+    /**
+     * Runs a switch operation with optimistic UI state: the switch shows
+     * the desired value from the tap until the operation resolves. Only
+     * a failure (exception, error event, unverified read-back, rejected
+     * write) clears pending and lets the switch rebound to the status
+     * value; on success pending stays until a status refresh confirms
+     * the desired value (ComposeUi clears it then), so polls and
+     * transient read-backs during the operation cannot rebound it.
+     */
+    private void run(String pendingKey, boolean desired, ServiceCall call) {
+        final long gen = pendingKey == null ? 0 : pendingSeq.incrementAndGet();
+        if (pendingKey != null) {
+            pendingGen.put(pendingKey, gen);
+            ComposeUi.setPending(uiState, pendingKey, desired);
+        }
         IPrivService s = service;
         if (s == null) {
+            clearPendingIfCurrent(pendingKey, gen);
             appendLog(getString(R.string.service_not_connected));
             connectShizuku();
             return;
@@ -272,19 +297,47 @@ public class MainActivity extends ComponentActivity {
         opsInFlight.incrementAndGet();
         executor.execute(() -> {
             String log;
+            boolean ok;
             try {
-                log = formatEvents(new JSONArray(call.call(s)));
+                JSONArray events = new JSONArray(call.call(s));
+                ok = eventsOk(events);
+                log = formatEvents(events);
             } catch (Exception e) {
+                ok = false;
                 log = getString(R.string.failed, e.toString());
             }
             String finalLog = log;
+            boolean finalOk = ok;
             opsInFlight.decrementAndGet();
             main.post(() -> {
+                if (!finalOk) clearPendingIfCurrent(pendingKey, gen);
                 appendLog(finalLog);
                 lastStatus = null;
                 refresh();
             });
         });
+    }
+
+    private void clearPendingIfCurrent(String key, long gen) {
+        if (key == null) return;
+        if (pendingGen.remove(key, gen)) ComposeUi.clearPending(uiState, key);
+    }
+
+    private void clearAllPending() {
+        pendingGen.clear();
+        ComposeUi.clearAllPending(uiState);
+    }
+
+    /** Success = no error event, no unverified read-back, no rejected write. */
+    private static boolean eventsOk(JSONArray events) {
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject e = events.optJSONObject(i);
+            if (e == null) continue;
+            if (e.has("error") && !e.isNull("error")) return false;
+            if (e.has("verified") && !e.optBoolean("verified", true)) return false;
+            if (e.has("ok") && !e.optBoolean("ok", true)) return false;
+        }
+        return true;
     }
 
     /** Appends to the log tab; operations never clear previous entries. */
@@ -2700,7 +2753,7 @@ public class MainActivity extends ComponentActivity {
     }
     public void toggleIwlan(boolean on) {
         recordGlobal("iwlanExcluded", on);
-        run(svc -> svc.setIwlanExcluded(on));
+        run("home:iwlan", on, svc -> svc.setIwlanExcluded(on));
     }
     public void toggleAutoApply(boolean on) {
         prefs().edit().putBoolean("autoApply", on).apply();
@@ -2720,8 +2773,9 @@ public class MainActivity extends ComponentActivity {
         applyLastSettings();
     }
     public void checkUpdateNow() { checkForUpdate(true); }
-    public void enableSelectedNow() { enableSelected(); }
+    public void enableSelectedNow() { clearAllPending(); enableSelected(); }
     public void factoryResetNow() {
+        clearAllPending();
         prefs().edit().remove("lastSettings").putBoolean("autoApply", false).apply();
         runSettings(null, true, true);
     }
@@ -2732,21 +2786,26 @@ public class MainActivity extends ComponentActivity {
     public void toggleSimField(int sub, String field, boolean on) {
         recordSimField(sub, field, on);
         switch (field) {
-            case "autoDataSwitch": run(svc -> svc.setAutoDataSwitch(sub, on)); break;
+            case "autoDataSwitch": run("sim:" + sub + ":autoDataSwitch", on,
+                    svc -> svc.setAutoDataSwitch(sub, on)); break;
             case "networkBlock":
                 if (on) appendLog(getString(R.string.log_network_block_slow));
-                run(svc -> svc.setNetworkBlock(sub, on)); break;
-            case "crossSim": run(svc -> svc.setCrossSim(sub, on)); break;
-            case "wfcEnabled": run(svc -> svc.setWfc(sub, on)); break;
-            case "wfcRoamingEnabled": run(svc -> svc.setWfcRoaming(sub, on)); break;
+                run("sim:" + sub + ":networkBlock", on,
+                    svc -> svc.setNetworkBlock(sub, on)); break;
+            case "crossSim": run("sim:" + sub + ":crossSim", on,
+                    svc -> svc.setCrossSim(sub, on)); break;
+            case "wfcEnabled": run("sim:" + sub + ":wfcEnabled", on,
+                    svc -> svc.setWfc(sub, on)); break;
+            case "wfcRoamingEnabled": run("sim:" + sub + ":wfcRoamingEnabled", on,
+                    svc -> svc.setWfcRoaming(sub, on)); break;
         }
     }
     public void toggleFeature(int sub, String id, boolean on) {
         recordFeature(sub, id, on);
-        run(svc -> svc.setImsFeature(sub,
+        run("sim:" + sub + ":feat:" + id, on, svc -> svc.setImsFeature(sub,
                 "tiktokFix".equals(id) ? "tiktokFix:" + tiktokCountry() : id, on));
     }
-    public void resetFeatures(int sub) { run(svc -> svc.resetImsFeatures(sub)); }
+    public void resetFeatures(int sub) { clearAllPending(); run(svc -> svc.resetImsFeatures(sub)); }
     public void injectCarrier(String csv) {
         carrierCsv = csv;
         run(svc -> svc.injectCarrierList(csv));

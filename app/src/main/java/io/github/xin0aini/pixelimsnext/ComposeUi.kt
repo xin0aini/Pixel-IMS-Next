@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +65,11 @@ object ComposeUi {
         var splash by mutableStateOf(false)
         var latencyRunning by mutableStateOf(false)
         var latency by mutableStateOf<String?>(null)
+        // Optimistic switch state: key -> desired value while the async
+        // operation is in flight. Lives here (not in SwitchRow remember)
+        // so status polls, recomposition and LazyColumn disposal cannot
+        // reset it; cleared on failure (rebound) or when status confirms.
+        val pending = mutableStateMapOf<String, Boolean>()
     }
 
     @JvmStatic fun createState(): Any = UiState()
@@ -79,6 +87,15 @@ object ComposeUi {
     }
     @JvmStatic fun setLatency(o: Any, v: String) {
         st(o).latencyRunning = false; st(o).latency = v
+    }
+    @JvmStatic fun setPending(o: Any, key: String, desired: Boolean) {
+        st(o).pending[key] = desired
+    }
+    @JvmStatic fun clearPending(o: Any, key: String) {
+        st(o).pending.remove(key)
+    }
+    @JvmStatic fun clearAllPending(o: Any) {
+        st(o).pending.clear()
     }
 
     private data class Pal(
@@ -262,7 +279,7 @@ object ComposeUi {
                             else -> {
                                 val sub = subs.getOrNull(t - 1)
                                 if (sub == null) MessageCard(p, stringResource(R.string.sim_empty))
-                                else SimPage(a, p, sub)
+                                else SimPage(a, s, p, sub)
                             }
                         }
                     }
@@ -445,10 +462,28 @@ object ComposeUi {
 
     @Composable
     private fun SwitchRow(
-        p: Pal, icon: ImageVector, title: String, hint: String?,
-        checked: Boolean, onChange: (Boolean) -> Unit
+        s: UiState, key: String, p: Pal, icon: ImageVector, title: String, hint: String?,
+        checked: Boolean, pendingTimeoutMs: Long = 30_000L,
+        onChange: (Boolean) -> Unit
     ) {
-        var local by remember(title, checked) { mutableStateOf(checked) }
+        // While an operation is in flight, show the desired value and
+        // ignore status polls / transient read-backs. Pending is cleared
+        // by MainActivity on failure (switch rebounds to `checked`), or
+        // here once status confirms the desired value. The timeout is a
+        // safety net so a lost callback cannot pin the switch forever.
+        val pendingValue = s.pending[key]
+        val shown = pendingValue ?: checked
+        LaunchedEffect(pendingValue, checked) {
+            if (pendingValue != null && checked == pendingValue) {
+                s.pending.remove(key)
+            }
+        }
+        LaunchedEffect(pendingValue) {
+            if (pendingValue != null) {
+                delay(pendingTimeoutMs)
+                if (s.pending[key] == pendingValue) s.pending.remove(key)
+            }
+        }
         Row(
             Modifier.fillMaxWidth().padding(vertical = 4.dp)
                 .clip(RoundedCornerShape(22.dp))
@@ -463,7 +498,7 @@ object ComposeUi {
                 if (!hint.isNullOrEmpty()) Text(hint, fontSize = 13.sp, color = p.sub)
             }
             Spacer(Modifier.width(8.dp))
-            FancySwitch(p, local) { local = it; onChange(it) }
+            FancySwitch(p, shown) { onChange(it) }
         }
     }
 
@@ -601,7 +636,7 @@ object ComposeUi {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item { Entrance(0) { StatusCard(a, p, root, subs) } }
-            item { Entrance(1) { QuickCard(a, p, root, subs) } }
+            item { Entrance(1) { QuickCard(a, s, p, root, subs) } }
             item { Entrance(2) { NetworkCard(a, s, p, root) } }
             item { Entrance(3) { VpnCard(a, p, root) } }
             item { Spacer(Modifier.height(6.dp)) }
@@ -737,7 +772,7 @@ object ComposeUi {
     }
 
     @Composable
-    private fun QuickCard(a: MainActivity, p: Pal, root: JSONObject, subs: List<JSONObject>) {
+    private fun QuickCard(a: MainActivity, s: UiState, p: Pal, root: JSONObject, subs: List<JSONObject>) {
         var countrySheet by remember { mutableStateOf(false) }
         var factoryConfirm by remember { mutableStateOf(false) }
         var autoApply by remember { mutableStateOf(a.prefBool("autoApply", false)) }
@@ -766,16 +801,16 @@ object ComposeUi {
                         "${a.tiktokCountryLabel()} (${a.tiktokCountryCode()})")) {
                     countrySheet = true
                 }
-                SwitchRow(p, AppIcons.Shield, stringResource(R.string.iwlan_excluded),
+                SwitchRow(s, "home:iwlan", p, AppIcons.Shield, stringResource(R.string.iwlan_excluded),
                     stringResource(R.string.iwlan_excluded_hint), iwlan) { a.toggleIwlan(it) }
-                SwitchRow(p, AppIcons.AutoAwesome, stringResource(R.string.auto_apply),
+                SwitchRow(s, "home:autoApply", p, AppIcons.AutoAwesome, stringResource(R.string.auto_apply),
                     stringResource(R.string.auto_apply_hint), autoApply) {
                     autoApply = it; a.toggleAutoApply(it)
                 }
                 SoftButton(p, stringResource(R.string.auto_apply_now), null,
                     Modifier.fillMaxWidth()) { a.applyLastNow() }
                 Spacer(Modifier.height(6.dp))
-                SwitchRow(p, AppIcons.Download, stringResource(R.string.auto_update),
+                SwitchRow(s, "home:autoUpdate", p, AppIcons.Download, stringResource(R.string.auto_update),
                     stringResource(R.string.auto_update_hint, BuildConfig.VERSION_NAME),
                     autoUpdate) { autoUpdate = it; a.toggleAutoUpdate(it) }
                 SoftButton(p, stringResource(R.string.check_update), null,
@@ -824,6 +859,53 @@ object ComposeUi {
         if (sheet) CaptiveSheet(a, s, p, preset) { sheet = false }
     }
 
+    // Carrier-list input styled to the porcelain theme: large rounded corners,
+    // soft pink-to-porcelain fill, pink-blue gradient border that thickens and
+    // brightens on focus. Multi-line; packages split on commas/whitespace.
+    @Composable
+    private fun CarrierListField(p: Pal, value: String, onChange: (String) -> Unit) {
+        var focused by remember { mutableStateOf(false) }
+        val borderAlpha by animateFloatAsState(
+            if (focused) 1f else 0.45f, tween(180), label = "fieldBorder")
+        val borderWidth by animateDpAsState(
+            if (focused) 2.dp else 1.dp, tween(180), label = "fieldWidth")
+        val shape = RoundedCornerShape(20.dp)
+        Box(
+            Modifier.fillMaxWidth()
+                .shadow(if (focused) 6.dp else 2.dp, shape,
+                    ambientColor = p.accent.copy(alpha = 0.25f),
+                    spotColor = p.accent.copy(alpha = 0.25f))
+                .clip(shape)
+                .background(Brush.verticalGradient(
+                    listOf(p.row.copy(alpha = if (p.night) 0.55f else 0.75f),
+                        p.card.copy(alpha = if (p.night) 0.85f else 0.95f))))
+                .border(borderWidth, Brush.linearGradient(
+                    listOf(p.accent.copy(alpha = borderAlpha),
+                        p.trackOn.copy(alpha = borderAlpha))), shape)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            BasicTextField(
+                value = value, onValueChange = onChange,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                    .onFocusChanged { focused = it.isFocused },
+                textStyle = TextStyle(color = p.text, fontSize = 13.sp,
+                    lineHeight = 19.sp, fontFamily = FontFamily.Monospace),
+                cursorBrush = SolidColor(p.accent),
+                minLines = 3,
+                decorationBox = { inner ->
+                    Box {
+                        if (value.isEmpty()) {
+                            Text(stringResource(R.string.carrier_list_placeholder),
+                                fontSize = 13.sp, lineHeight = 19.sp,
+                                color = p.sub.copy(alpha = 0.8f))
+                        }
+                        inner()
+                    }
+                }
+            )
+        }
+    }
+
     @Composable
     private fun VpnCard(a: MainActivity, p: Pal, root: JSONObject) {
         var csv by remember { mutableStateOf(a.carrierCsvValue()) }
@@ -853,8 +935,7 @@ object ComposeUi {
             if (!root.has("vpnExclusionError")) {
                 Text(stringResource(R.string.carrier_list_hint), fontSize = 12.sp,
                     color = p.sub, modifier = Modifier.padding(vertical = 8.dp))
-                OutlinedTextField(csv, { csv = it }, Modifier.fillMaxWidth(),
-                    textStyle = LocalTextStyle.current.copy(fontSize = 12.sp))
+                CarrierListField(p, csv) { csv = it }
                 Spacer(Modifier.height(8.dp))
                 SoftButton(p, stringResource(R.string.carrier_list_button), null,
                     Modifier.fillMaxWidth()) { a.injectCarrier(csv) }
@@ -943,7 +1024,7 @@ object ComposeUi {
     // ---- SIM page ----
 
     @Composable
-    private fun SimPage(a: MainActivity, p: Pal, o: JSONObject) {
+    private fun SimPage(a: MainActivity, s: UiState, p: Pal, o: JSONObject) {
         val sub = o.optInt("subId")
         val isData = o.optBoolean("isDefaultData")
         LazyColumn(
@@ -964,30 +1045,30 @@ object ComposeUi {
                         Text(stringResource(R.string.section_calling).uppercase(),
                             fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.accent)
                         if (!isData) {
-                            SwitchRow(p, AppIcons.SwapHoriz,
+                            SwitchRow(s, "sim:$sub:autoDataSwitch", p, AppIcons.SwapHoriz,
                                 stringResource(R.string.auto_switch),
                                 stringResource(R.string.auto_switch_hint),
                                 o.optBoolean("autoDataSwitch")) {
                                 a.toggleSimField(sub, "autoDataSwitch", it)
                             }
-                            SwitchRow(p, AppIcons.CellTower,
+                            SwitchRow(s, "sim:$sub:networkBlock", p, AppIcons.CellTower,
                                 stringResource(R.string.network_block),
                                 stringResource(R.string.network_block_hint),
-                                o.optBoolean("networkBlocked")) {
+                                o.optBoolean("networkBlocked"), pendingTimeoutMs = 660_000L) {
                                 a.toggleSimField(sub, "networkBlock", it)
                             }
                         }
-                        SwitchRow(p, AppIcons.SimCard, stringResource(R.string.cross_sim),
+                        SwitchRow(s, "sim:$sub:crossSim", p, AppIcons.SimCard, stringResource(R.string.cross_sim),
                             null, o.optBoolean("crossSim")) {
                             a.toggleSimField(sub, "crossSim", it)
                         }
                         if (!isData && o.has("wfcEnabled")) {
-                            SwitchRow(p, AppIcons.Wifi, stringResource(R.string.wfc),
+                            SwitchRow(s, "sim:$sub:wfcEnabled", p, AppIcons.Wifi, stringResource(R.string.wfc),
                                 stringResource(R.string.wfc_hint),
                                 o.optBoolean("wfcEnabled")) {
                                 a.toggleSimField(sub, "wfcEnabled", it)
                             }
-                            SwitchRow(p, AppIcons.Public,
+                            SwitchRow(s, "sim:$sub:wfcRoamingEnabled", p, AppIcons.Public,
                                 stringResource(R.string.wfc_roaming),
                                 stringResource(R.string.wfc_roaming_hint),
                                 o.optBoolean("wfcRoamingEnabled")) {
@@ -1020,7 +1101,7 @@ object ComposeUi {
                                     modifier = Modifier.padding(vertical = 6.dp))
                             }
                             a.featureIds().filter { feats.has(it) }.forEach { id ->
-                                SwitchRow(p, featureIcon(id), a.featureLabelPublic(id),
+                                SwitchRow(s, "sim:$sub:feat:$id", p, featureIcon(id), a.featureLabelPublic(id),
                                     a.featureHintPublic(id), feats.optBoolean(id)) {
                                     a.toggleFeature(sub, id, it)
                                 }

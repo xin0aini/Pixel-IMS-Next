@@ -83,6 +83,7 @@
     <string name="iwlan_excluded_hint">系统组件，设置里看不到。打开后会自动重新注册。</string>
     <string name="carrier_list_hint">高级：改用运营商应用名单。会整份替换 VPN by Google 原来的名单，记得把你自己的运营商 app 也填上（iwlan 会自动加上）。</string>
     <string name="carrier_list_button">写入运营商应用名单</string>
+    <string name="carrier_list_placeholder">每行一个包名（也可用逗号分隔）\n例如 com.example.carrier</string>
     <string name="iwlan_label">iwlan（Wi-Fi 通话组件）</string>
     <plurals name="excluded_count">
         <item quantity="other">排除了 %d 个应用</item>
