@@ -26,6 +26,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -38,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.cos
@@ -99,6 +104,49 @@ object ComposeUi {
         activity.setContent { App(activity) }
     }
 
+    // Same geometry as launcher icon (ic_launcher_foreground/background):
+    // deep-space backdrop, aurora orbit ring, node at -45 deg, white handset.
+    private val handsetPath by lazy {
+        PathParser().parsePathString(
+            "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24" +
+            " 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17" +
+            " 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"
+        ).toPath()
+    }
+
+    private fun DrawScope.drawOrbitIcon(angle: Float = 0f) {
+        val c = center; val r = size.minDimension * 34f / 108f
+        val cols = listOf(0xFF39D3E9, 0xFF59B7F8, 0xFF8188FE, 0xFFB388FF,
+            0xFFF2789F, 0xFFFF9E7A, 0xFF7FE0B2, 0xFF34D9E1).map { Color(it) }
+        for (i in 0 until 24) {
+            val col = lerp(cols[i * cols.size / 24], cols[(i * cols.size / 24 + 1) % cols.size],
+                (i % 3) / 3f)
+            drawArc(col.copy(alpha = 0.28f), angle + i * 15f, 13f, false,
+                Offset(c.x - r, c.y - r), Size(r * 2, r * 2),
+                style = Stroke(size.minDimension * 7f / 108f, cap = StrokeCap.Round))
+            drawArc(col, angle + i * 15f, 13f, false,
+                Offset(c.x - r, c.y - r), Size(r * 2, r * 2),
+                style = Stroke(size.minDimension * 3.2f / 108f, cap = StrokeCap.Round))
+        }
+        val na = Math.toRadians((angle - 45).toDouble())
+        val node = Offset(c.x + (r * cos(na)).toFloat(), c.y + (r * sin(na)).toFloat())
+        drawCircle(Color(0xFF67E8F9).copy(alpha = 0.35f), size.minDimension * 5.2f / 108f, node)
+        drawCircle(Color(0xFFEAFBFF), size.minDimension * 2.7f / 108f, node)
+        val hs = size.minDimension * 1.6f / 108f
+        withTransform({
+            translate(c.x - 12f * hs, c.y - 12f * hs); scale(hs, hs, Offset.Zero)
+        }) { drawPath(handsetPath, Color.White) }
+    }
+
+    @Composable
+    private fun OrbitIcon(modifier: Modifier = Modifier) {
+        Box(modifier.clip(RoundedCornerShape(28))
+            .background(Brush.linearGradient(
+                listOf(Color(0xFF12244A), Color(0xFF0A1730), Color(0xFF040A18))))) {
+            Canvas(Modifier.fillMaxSize()) { drawOrbitIcon() }
+        }
+    }
+
     @Composable
     fun App(a: MainActivity) {
         val s = st(a.uiState)
@@ -147,18 +195,6 @@ object ComposeUi {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Canvas(Modifier.size(150.dp)) {
                     val c = center; val r = size.minDimension / 2.6f
-                    // aurora orbit ring segments
-                    for (i in 0 until 24) {
-                        val a0 = Math.toRadians((angle + i * 15).toDouble())
-                        val a1 = Math.toRadians((angle + i * 15 + 9).toDouble())
-                        val col = lerp(Color(0xFF6FC0F2), Color(0xFFF2789F), i / 24f)
-                        drawLine(
-                            col.copy(alpha = 0.35f + 0.65f * (i / 24f)),
-                            Offset(c.x + (r * cos(a0)).toFloat(), c.y + (r * sin(a0)).toFloat() * 0.62f),
-                            Offset(c.x + (r * cos(a1)).toFloat(), c.y + (r * sin(a1)).toFloat() * 0.62f),
-                            strokeWidth = 7f, cap = StrokeCap.Round
-                        )
-                    }
                     // particles converging
                     for (i in 0 until 28) {
                         val t = ((angle / 360f) + i / 28f) % 1f
@@ -169,9 +205,8 @@ object ComposeUi {
                             Offset(c.x + (dist * cos(ang)).toFloat(), c.y + (dist * sin(ang)).toFloat())
                         )
                     }
-                    // handset dot core
-                    drawCircle(Color.White, r * 0.34f, c)
-                    drawCircle(Color(0xFFF2789F), r * 0.2f, c)
+                    // same deep-space orbit icon as launcher / header, ring rotating
+                    drawOrbitIcon(angle)
                 }
                 Spacer(Modifier.height(18.dp))
                 AnimatedVisibility(titleIn, enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { it / 2 }) {
@@ -246,21 +281,7 @@ object ComposeUi {
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // app icon block
-                Box(
-                    Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFFF2789F), Color(0xFF9B7EDE), Color(0xFF3E9BE0)))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(Modifier.size(34.dp)) {
-                        val c = center; val r = size.minDimension / 2.4f
-                        drawArc(Color.White, -30f, 300f, false,
-                            Offset(c.x - r, c.y - r * 0.62f), Size(r * 2, r * 1.24f),
-                            style = Stroke(4f, cap = StrokeCap.Round))
-                        drawCircle(Color.White, 4f, Offset(c.x + r * 0.72f, c.y - r * 0.45f))
-                        drawCircle(Color.White.copy(alpha = 0.9f), r * 0.3f, c)
-                    }
-                }
+                OrbitIcon(Modifier.size(52.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -275,13 +296,14 @@ object ComposeUi {
                     Text(stringResource(R.string.app_subtitle_preview),
                         fontSize = 13.sp, color = p.sub, maxLines = 1)
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(horizontalAlignment = Alignment.End,
+                    modifier = Modifier.padding(end = 8.dp)) {
                     if (showBadge && s.shizukuText.isNotEmpty()) {
                         Pressable(onClick = { a.onShizukuBadge() }) {
                             Row(
                                 Modifier.clip(RoundedCornerShape(50))
                                     .background(if (s.shizukuOk) Color(0xFFE2F5EA) else Color(0xFFFBE7E2))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    .height(28.dp).padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(Modifier.size(8.dp).clip(CircleShape)
@@ -298,24 +320,35 @@ object ComposeUi {
                         Row(
                             Modifier.clip(RoundedCornerShape(50))
                                 .background(p.card.copy(alpha = 0.85f))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .height(28.dp).padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(14.dp).clip(CircleShape)
                                 .background(Brush.linearGradient(listOf(p.accent, p.trackOn))))
                             Spacer(Modifier.width(6.dp))
-                            Text(a.themeLabelPublic(), fontSize = 12.sp, color = p.text)
-                            Icon(Icons.Filled.Palette, null, Modifier.size(14.dp), tint = p.sub)
+                            Text(a.themeLabelPublic(), fontSize = 12.sp, color = p.text,
+                                maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(AppIcons.Palette, null, Modifier.size(14.dp), tint = p.sub)
                         }
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { langSheet = true }) {
-                    Text(stringResource(R.string.language), color = p.accent, fontSize = 13.sp)
-                }
-                TextButton(onClick = { a.refreshNow() }) {
-                    Text(stringResource(R.string.refresh), color = p.accent, fontSize = 13.sp)
+                // Language: vertical pill at the far right, same total height
+                // as the Shizuku + theme pills stacked beside it.
+                Pressable(onClick = { langSheet = true }) {
+                    Column(
+                        Modifier.width(44.dp).height(if (showBadge && s.shizukuText.isNotEmpty()) 62.dp else 28.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(p.card.copy(alpha = 0.85f))
+                            .padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(AppIcons.Public, null, Modifier.size(16.dp), tint = p.accent)
+                        Spacer(Modifier.height(3.dp))
+                        Text(stringResource(R.string.language), fontSize = 11.sp,
+                            color = p.text, maxLines = 1)
+                    }
                 }
             }
         }
@@ -326,12 +359,13 @@ object ComposeUi {
     // ---- shared components ----
 
     @Composable
-    private fun Pressable(onClick: () -> Unit, content: @Composable () -> Unit) {
+    private fun Pressable(modifier: Modifier = Modifier, onClick: () -> Unit,
+                          content: @Composable () -> Unit) {
         val src = remember { MutableInteractionSource() }
         val pressed by src.collectIsPressedAsState()
         val scale by animateFloatAsState(if (pressed) 0.96f else 1f,
             spring(dampingRatio = 0.55f, stiffness = 500f), label = "press")
-        Box(Modifier.scale(scale).clickable(src, null, onClick = onClick)) { content() }
+        Box(modifier.scale(scale).clickable(src, null, onClick = onClick)) { content() }
     }
 
     @Composable
@@ -343,6 +377,23 @@ object ComposeUi {
             spring(dampingRatio = 0.8f, stiffness = 300f), label = "up")
         Box(Modifier.alpha(alpha).offset(y = off.dp)) { content() }
     }
+
+    // Capsule ("pill") tile entrance: staggered elastic pop + rise.
+    @Composable
+    private fun PillEntrance(index: Int, modifier: Modifier = Modifier,
+                             content: @Composable () -> Unit) {
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { delay(index * 55L); shown = true }
+        val scale by animateFloatAsState(if (shown) 1f else 0.72f,
+            spring(dampingRatio = 0.52f, stiffness = 420f), label = "pillScale")
+        val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(220), label = "pillAlpha")
+        val off by animateFloatAsState(if (shown) 0f else 18f,
+            spring(dampingRatio = 0.62f, stiffness = 380f), label = "pillUp")
+        Box(modifier.alpha(alpha).offset(y = off.dp).scale(scale)) { content() }
+    }
+
+    private data class TileItem(val title: String, val sub: String, val selected: Boolean,
+                                val subColor: Color? = null)
 
     @Composable
     private fun GlassCard(p: Pal, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -420,7 +471,7 @@ object ComposeUi {
     private fun SelectRow(
         p: Pal, icon: ImageVector, title: String, hint: String, onClick: () -> Unit
     ) {
-        Pressable(onClick) {
+        Pressable(onClick = onClick) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     .clip(RoundedCornerShape(22.dp))
@@ -434,16 +485,16 @@ object ComposeUi {
                     Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = p.text)
                     Text(hint, fontSize = 13.sp, color = p.sub)
                 }
-                Icon(Icons.Filled.ChevronRight, null, tint = p.sub)
+                Icon(AppIcons.ChevronRight, null, tint = p.sub)
             }
         }
     }
 
     @Composable
     private fun GradientButton(text: String, icon: ImageVector?, modifier: Modifier, onClick: () -> Unit) {
-        Pressable(onClick) {
+        Pressable(modifier, onClick = onClick) {
             Row(
-                modifier.height(54.dp).clip(RoundedCornerShape(50))
+                Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(50))
                     .background(Brush.horizontalGradient(listOf(
                         Color(0xFFF2789F), Color(0xFFC86DD7), Color(0xFF8E7CE8))))
                     .padding(horizontal = 16.dp),
@@ -461,9 +512,9 @@ object ComposeUi {
 
     @Composable
     private fun SoftButton(p: Pal, text: String, icon: ImageVector?, modifier: Modifier, onClick: () -> Unit) {
-        Pressable(onClick) {
+        Pressable(modifier, onClick = onClick) {
             Row(
-                modifier.height(54.dp).clip(RoundedCornerShape(50))
+                Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(50))
                     .background(p.card.copy(alpha = 0.92f))
                     .border(1.dp, p.row, RoundedCornerShape(50))
                     .padding(horizontal = 16.dp),
@@ -480,38 +531,49 @@ object ComposeUi {
         }
     }
 
+    // Two icons side by side: a 5G signal icon (bars + 5G label) and a
+    // Wi-Fi Calling icon (handset with Wi-Fi arcs at its upper right),
+    // both lighting up segment by segment.
     @Composable
-    private fun SignalGroup(p: Pal, big: Boolean, techLabel: String, active: Boolean) {
+    private fun SignalGroup(p: Pal, techLabel: String, active: Boolean) {
         val t = rememberInfiniteTransition(label = "sig")
         val phase by t.animateFloat(0f, 4f,
             infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "phase")
+        val col = if (active) Color(0xFF3E9BE0) else p.sub
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(if (big) 34.dp else 20.dp)) {
-                val col = if (active) Color(0xFF3E9BE0) else p.sub
-                for (i in 0 until 3) {
-                    val r = size.minDimension * (0.22f + i * 0.17f)
-                    val a = if (phase > i) 1f else 0.3f
-                    drawArc(col.copy(alpha = a), 215f, 110f, false,
-                        Offset(center.x - r, center.y - r * 0.35f), Size(r * 2, r * 2),
-                        style = Stroke(if (big) 5f else 3.5f, cap = StrokeCap.Round))
-                }
-                drawCircle(col, if (big) 4f else 2.5f, Offset(center.x, center.y + size.minDimension * 0.28f))
-            }
-            Spacer(Modifier.width(3.dp))
-            Canvas(Modifier.size(width = if (big) 26.dp else 16.dp, height = if (big) 24.dp else 15.dp)) {
-                val col = if (active) Color(0xFF3E9BE0) else p.sub
-                val bw = size.width / 5f
+            // 5G signal: four bars lighting in sequence
+            Canvas(Modifier.size(width = 22.dp, height = 20.dp)) {
+                val bw = size.width * 0.16f
                 for (i in 0 until 4) {
-                    val h = size.height * (0.35f + i * 0.2f)
+                    val h = size.height * (0.30f + i * 0.22f)
                     val a = if (phase > i - 0.5f) 1f else 0.3f
                     drawRoundRect(col.copy(alpha = a),
-                        Offset(i * bw * 1.25f, size.height - h), Size(bw, h),
-                        androidx.compose.ui.geometry.CornerRadius(2f, 2f))
+                        Offset(i * bw * 1.55f, size.height - h),
+                        Size(bw, h), androidx.compose.ui.geometry.CornerRadius(2f, 2f))
                 }
             }
             if (techLabel.isNotEmpty()) {
-                Text(techLabel, fontSize = if (big) 15.sp else 12.sp,
+                Spacer(Modifier.width(2.dp))
+                Text(techLabel, fontSize = 12.sp,
                     fontWeight = FontWeight.Bold, color = p.accent)
+            }
+            Spacer(Modifier.width(8.dp))
+            // Wi-Fi Calling: handset with Wi-Fi arcs rising from its top right
+            Box(Modifier.size(24.dp)) {
+                Icon(Icons.Filled.Phone, null,
+                    Modifier.size(17.dp).align(Alignment.BottomStart), tint = col)
+                Canvas(Modifier.size(15.dp).align(Alignment.TopEnd)) {
+                    val cx = size.width * 0.30f
+                    val cy = size.height * 0.78f
+                    for (i in 0 until 3) {
+                        val r = size.minDimension * (0.24f + i * 0.26f)
+                        val a = if (phase > i) 1f else 0.3f
+                        drawArc(col.copy(alpha = a), 215f, 110f, false,
+                            Offset(cx - r, cy - r), Size(r * 2, r * 2),
+                            style = Stroke(3f, cap = StrokeCap.Round))
+                    }
+                    drawCircle(col, 2.2f, Offset(cx, cy))
+                }
             }
         }
     }
@@ -580,7 +642,7 @@ object ComposeUi {
                                 if (ok) Color(0xFF1FA463) else p.bad))),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(if (ok) Icons.Filled.Check else Icons.Filled.PriorityHigh,
+                        Icon(if (ok) Icons.Filled.Check else AppIcons.PriorityHigh,
                             null, Modifier.size(32.dp), tint = Color.White)
                     }
                 }
@@ -593,7 +655,7 @@ object ComposeUi {
                             fontSize = 21.sp, fontWeight = FontWeight.Bold, color = p.text
                         )
                         Spacer(Modifier.width(8.dp))
-                        SignalGroup(p, false, techLabel, ok)
+                        SignalGroup(p, techLabel, ok)
                     }
                     Text(stringResource(R.string.status_subtitle), fontSize = 13.sp, color = p.sub)
                     Spacer(Modifier.height(6.dp))
@@ -606,11 +668,10 @@ object ComposeUi {
                             else stringResource(R.string.via_wifi), true)
                     }
                 }
-                SignalGroup(p, true, techLabel, ok)
             }
             // feature capsules
-            val caps = listOf("volte" to Icons.Filled.Phone, "vowifi" to Icons.Filled.Wifi,
-                "vonr" to Icons.Filled.SignalCellularAlt, "crossSimCarrier" to Icons.Filled.SimCard)
+            val caps = listOf("volte" to Icons.Filled.Phone, "vowifi" to AppIcons.Wifi,
+                "vonr" to AppIcons.SignalCellularAlt, "crossSimCarrier" to AppIcons.SimCard)
             val effAll = subs.joinToString(" · ") { it.optString("effectiveFeatures", "") }
             Spacer(Modifier.height(12.dp))
             FlowRowCapsules(p, caps.filter { effAll.contains(it.first) }
@@ -692,29 +753,29 @@ object ComposeUi {
                     fontSize = 13.sp, color = p.sub)
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GradientButton(stringResource(R.string.enable_selected), Icons.Filled.Bolt,
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GradientButton(stringResource(R.string.enable_selected), AppIcons.Bolt,
                     Modifier.weight(1f)) { a.enableSelectedNow() }
-                SoftButton(p, stringResource(R.string.factory_reset), Icons.Filled.RestartAlt,
+                SoftButton(p, stringResource(R.string.factory_reset), AppIcons.RestartAlt,
                     Modifier.weight(1f)) { factoryConfirm = true }
             }
             Spacer(Modifier.height(10.dp))
             GlassCard(p) {
-                SelectRow(p, Icons.Filled.MusicNote, stringResource(R.string.tiktok_country),
+                SelectRow(p, AppIcons.MusicNote, stringResource(R.string.tiktok_country),
                     stringResource(R.string.tiktok_country_hint,
                         "${a.tiktokCountryLabel()} (${a.tiktokCountryCode()})")) {
                     countrySheet = true
                 }
-                SwitchRow(p, Icons.Filled.Shield, stringResource(R.string.iwlan_excluded),
+                SwitchRow(p, AppIcons.Shield, stringResource(R.string.iwlan_excluded),
                     stringResource(R.string.iwlan_excluded_hint), iwlan) { a.toggleIwlan(it) }
-                SwitchRow(p, Icons.Filled.AutoAwesome, stringResource(R.string.auto_apply),
+                SwitchRow(p, AppIcons.AutoAwesome, stringResource(R.string.auto_apply),
                     stringResource(R.string.auto_apply_hint), autoApply) {
                     autoApply = it; a.toggleAutoApply(it)
                 }
                 SoftButton(p, stringResource(R.string.auto_apply_now), null,
                     Modifier.fillMaxWidth()) { a.applyLastNow() }
                 Spacer(Modifier.height(6.dp))
-                SwitchRow(p, Icons.Filled.Download, stringResource(R.string.auto_update),
+                SwitchRow(p, AppIcons.Download, stringResource(R.string.auto_update),
                     stringResource(R.string.auto_update_hint, BuildConfig.VERSION_NAME),
                     autoUpdate) { autoUpdate = it; a.toggleAutoUpdate(it) }
                 SoftButton(p, stringResource(R.string.check_update), null,
@@ -749,40 +810,18 @@ object ComposeUi {
             Text(stringResource(R.string.section_network), fontSize = 17.sp,
                 fontWeight = FontWeight.Bold, color = p.text)
             Spacer(Modifier.height(8.dp))
-            SelectRow(p, Icons.Filled.Public, stringResource(R.string.captive_portal_fix),
+            SelectRow(p, AppIcons.Public, stringResource(R.string.captive_portal_fix),
                 stringResource(R.string.captive_portal_preset_current,
                     CaptivePresets.NAMES[CaptivePresets.indexOf(preset)])) { sheet = true }
             SoftButton(p,
                 if (s.latencyRunning) stringResource(R.string.captive_latency_testing)
                 else stringResource(R.string.captive_latency_test),
-                Icons.Filled.Speed, Modifier.fillMaxWidth()) {
+                AppIcons.Speed, Modifier.fillMaxWidth()) {
+                sheet = true
                 if (!s.latencyRunning) a.testCaptiveLatency()
             }
-            if (s.latencyRunning) {
-                Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = p.trackOn)
-            }
-            val lat = s.latency
-            if (lat != null) {
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.captive_latency_title), fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold, color = p.text)
-                lat.lines().forEachIndexed { i, line ->
-                    val parts = line.split("\t")
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        if (i == 0) Icon(Icons.Filled.Bolt, null,
-                            Modifier.size(16.dp), tint = p.ok)
-                        Text(parts.getOrElse(0) { "" }, fontSize = 14.sp, color = p.text,
-                            modifier = Modifier.weight(1f).padding(start = if (i == 0) 4.dp else 20.dp))
-                        Text(parts.getOrElse(1) { "" }, fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (i == 0) p.ok else p.sub)
-                    }
-                }
-            }
         }
-        if (sheet) CaptiveSheet(a, p, preset) { sheet = false }
+        if (sheet) CaptiveSheet(a, s, p, preset) { sheet = false }
     }
 
     @Composable
@@ -836,8 +875,7 @@ object ComposeUi {
                             .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Filled.Apps, null, Modifier.size(22.dp),
-                            tint = if (iwlan) p.accent else p.sub)
+                        AppIcon(pkg, p, iwlan)
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(if (iwlan) stringResource(R.string.iwlan_label)
@@ -849,6 +887,47 @@ object ComposeUi {
                     }
                 }
             }
+        }
+    }
+
+    // Real app icons for the exclusion list, cached per package; the generic
+    // Android glyph is only the loading/failure fallback.
+    private val appIconCache = mutableMapOf<String, ImageBitmap?>()
+
+    private fun loadAppIcon(context: android.content.Context, pkg: String): ImageBitmap? {
+        if (appIconCache.containsKey(pkg)) return appIconCache[pkg]
+        val bmp = try {
+            val d = context.packageManager.getApplicationIcon(pkg)
+            val size = 96
+            val b = android.graphics.Bitmap.createBitmap(
+                size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(b)
+            d.setBounds(0, 0, size, size)
+            d.draw(canvas)
+            b.asImageBitmap()
+        } catch (e: Exception) {
+            null
+        }
+        if (appIconCache.size > 64) appIconCache.clear()
+        appIconCache[pkg] = bmp
+        return bmp
+    }
+
+    @Composable
+    private fun AppIcon(pkg: String, p: Pal, accent: Boolean) {
+        val context = LocalContext.current
+        val icon by produceState<ImageBitmap?>(appIconCache[pkg], pkg) {
+            if (value == null) {
+                value = withContext(Dispatchers.IO) { loadAppIcon(context, pkg) }
+            }
+        }
+        val bmp = icon
+        if (bmp != null) {
+            Image(bmp, null,
+                Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
+        } else {
+            Icon(AppIcons.Android, null, Modifier.size(28.dp),
+                tint = if (accent) p.accent else p.sub)
         }
     }
 
@@ -885,30 +964,30 @@ object ComposeUi {
                         Text(stringResource(R.string.section_calling).uppercase(),
                             fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.accent)
                         if (!isData) {
-                            SwitchRow(p, Icons.Filled.SwapHoriz,
+                            SwitchRow(p, AppIcons.SwapHoriz,
                                 stringResource(R.string.auto_switch),
                                 stringResource(R.string.auto_switch_hint),
                                 o.optBoolean("autoDataSwitch")) {
                                 a.toggleSimField(sub, "autoDataSwitch", it)
                             }
-                            SwitchRow(p, Icons.Filled.CellTower,
+                            SwitchRow(p, AppIcons.CellTower,
                                 stringResource(R.string.network_block),
                                 stringResource(R.string.network_block_hint),
                                 o.optBoolean("networkBlocked")) {
                                 a.toggleSimField(sub, "networkBlock", it)
                             }
                         }
-                        SwitchRow(p, Icons.Filled.SimCard, stringResource(R.string.cross_sim),
+                        SwitchRow(p, AppIcons.SimCard, stringResource(R.string.cross_sim),
                             null, o.optBoolean("crossSim")) {
                             a.toggleSimField(sub, "crossSim", it)
                         }
                         if (!isData && o.has("wfcEnabled")) {
-                            SwitchRow(p, Icons.Filled.Wifi, stringResource(R.string.wfc),
+                            SwitchRow(p, AppIcons.Wifi, stringResource(R.string.wfc),
                                 stringResource(R.string.wfc_hint),
                                 o.optBoolean("wfcEnabled")) {
                                 a.toggleSimField(sub, "wfcEnabled", it)
                             }
-                            SwitchRow(p, Icons.Filled.Public,
+                            SwitchRow(p, AppIcons.Public,
                                 stringResource(R.string.wfc_roaming),
                                 stringResource(R.string.wfc_roaming_hint),
                                 o.optBoolean("wfcRoamingEnabled")) {
@@ -1001,17 +1080,17 @@ object ComposeUi {
 
     private fun featureIcon(id: String): ImageVector = when (id) {
         "volte", "vonr" -> Icons.Filled.Phone
-        "vowifi" -> Icons.Filled.Wifi
-        "vilte" -> Icons.Filled.Videocam
-        "ut" -> Icons.Filled.SettingsPhone
-        "crossSimCarrier" -> Icons.Filled.SimCard
-        "wfcRoamingCarrier" -> Icons.Filled.Public
-        "ussdIms" -> Icons.Filled.Dialpad
-        "nrSa", "nrSignalBars" -> Icons.Filled.SignalCellularAlt
-        "ltePlus" -> Icons.Filled.SignalCellularAlt
-        "apnEdit" -> Icons.Filled.Router
-        "tiktokFix" -> Icons.Filled.MusicNote
-        else -> Icons.Filled.Tune
+        "vowifi" -> AppIcons.Wifi
+        "vilte" -> AppIcons.Videocam
+        "ut" -> AppIcons.SettingsPhone
+        "crossSimCarrier" -> AppIcons.SimCard
+        "wfcRoamingCarrier" -> AppIcons.Public
+        "ussdIms" -> AppIcons.Dialpad
+        "nrSa", "nrSignalBars" -> AppIcons.SignalCellularAlt
+        "ltePlus" -> AppIcons.SignalCellularAlt
+        "apnEdit" -> AppIcons.Router
+        "tiktokFix" -> AppIcons.MusicNote
+        else -> AppIcons.Tune
     }
 
     // ---- log / tabs / sheets ----
@@ -1048,9 +1127,9 @@ object ComposeUi {
         val labels = listOf(stringResource(R.string.tab_home)) +
             subs.map { it.optString("name") } + listOf(stringResource(R.string.tab_log))
         val icons = listOf(Icons.Filled.Home) +
-            subs.map { Icons.Filled.SimCard } + listOf(Icons.Filled.ListAlt)
+            subs.map { AppIcons.SimCard } + listOf(AppIcons.ListAlt)
         Box(Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)) {
+            .padding(horizontal = 18.dp).padding(top = 6.dp, bottom = 12.dp)) {
             Row(
                 Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(50))
                     .clip(RoundedCornerShape(50))
@@ -1063,10 +1142,10 @@ object ComposeUi {
                     val selected = i == tab
                     val bg by animateColorAsState(
                         if (selected) p.accent else Color.Transparent, tween(220), label = "tab")
-                    Pressable(onClick = { onTab(i) }) {
+                    Pressable(Modifier.weight(1f), onClick = { onTab(i) }) {
                         Column(
-                            Modifier.clip(RoundedCornerShape(50)).background(bg)
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(bg)
+                                .padding(horizontal = 4.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(icons[i], null, Modifier.size(21.dp),
@@ -1091,10 +1170,10 @@ object ComposeUi {
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)) {
+                .padding(bottom = 20.dp)) {
                 Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.text,
                     modifier = Modifier.align(Alignment.CenterHorizontally))
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
                 content()
             }
         }
@@ -1102,30 +1181,37 @@ object ComposeUi {
 
     @Composable
     private fun TileGrid(
-        p: Pal, items: List<Triple<String, String, Boolean>>, onPick: (Int) -> Unit
+        p: Pal, items: List<TileItem>, onPick: (Int) -> Unit
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.chunked(2).forEach { rowItems ->
+            items.chunked(2).forEachIndexed { row, rowItems ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    rowItems.forEach { (title, sub, selected) ->
-                        val idx = items.indexOfFirst { it.first == title && it.second == sub }
-                        Pressable(onClick = { onPick(idx) }) {
+                    rowItems.forEachIndexed { col, item ->
+                        val (title, sub, selected) = item
+                        val idx = row * 2 + col
+                        PillEntrance(idx, Modifier.weight(1f)) {
+                        Pressable(Modifier.fillMaxWidth(), onClick = { onPick(idx) }) {
                             Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
                                     .background(if (selected) p.row else p.bg.copy(alpha = 0.6f))
-                                    .padding(16.dp)
+                                    .padding(horizontal = 18.dp, vertical = 10.dp)
                             ) {
-                                Text(title, fontSize = 15.sp, color = p.text,
+                                Text(title, fontSize = 15.sp, color = p.text, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(3.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(sub, fontSize = 12.sp, color = p.sub,
+                                    Text(sub, fontSize = 12.sp,
+                                        color = item.subColor ?: p.sub,
+                                        fontWeight = if (item.subColor != null)
+                                            FontWeight.Bold else FontWeight.Normal,
                                         modifier = Modifier.weight(1f),
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (selected) Icon(Icons.Filled.Check, null,
                                         Modifier.size(18.dp), tint = p.accent)
                                 }
                             }
+                        }
                         }
                     }
                     if (rowItems.size == 1) Spacer(Modifier.weight(1f))
@@ -1143,11 +1229,13 @@ object ComposeUi {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         rowIdx.forEach { i ->
                             val selected = ids[i] == a.themeId()
-                            Pressable(onClick = { a.selectTheme(ids[i]); onDismiss() }) {
+                            PillEntrance(i, Modifier.weight(1f)) {
+                            Pressable(Modifier.fillMaxWidth(),
+                                onClick = { a.selectTheme(ids[i]); onDismiss() }) {
                                 Column(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
                                         .background(if (selected) p.row else p.bg.copy(alpha = 0.6f))
-                                        .padding(16.dp)
+                                        .padding(horizontal = 18.dp, vertical = 10.dp)
                                 ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         a.themeSwatches(i).forEach { c ->
@@ -1155,7 +1243,7 @@ object ComposeUi {
                                                 .background(Color(c)))
                                         }
                                     }
-                                    Spacer(Modifier.height(12.dp))
+                                    Spacer(Modifier.height(6.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(names[i], fontSize = 15.sp, color = p.text,
                                             fontWeight = if (selected) FontWeight.Bold
@@ -1165,6 +1253,7 @@ object ComposeUi {
                                             Modifier.size(18.dp), tint = p.accent)
                                     }
                                 }
+                            }
                             }
                         }
                         if (rowIdx.size == 1) Spacer(Modifier.weight(1f))
@@ -1178,12 +1267,12 @@ object ComposeUi {
     private fun LanguageSheet(a: MainActivity, p: Pal, onDismiss: () -> Unit) {
         val cur = a.languageTag()
         val items = listOf(
-            Triple(stringResource(R.string.language_system), "", cur.isEmpty()),
-            Triple("English", "en", cur.startsWith("en")),
-            Triple("中文", "zh-CN", cur.startsWith("zh"))
+            TileItem(stringResource(R.string.language_system), "", cur.isEmpty()),
+            TileItem("English", "en", cur.startsWith("en")),
+            TileItem("中文", "zh-CN", cur.startsWith("zh"))
         )
         Sheet(p, stringResource(R.string.language), onDismiss) {
-            TileGrid(p, items) { i -> a.setLanguageTag(items[i].second); onDismiss() }
+            TileGrid(p, items) { i -> a.setLanguageTag(items[i].sub); onDismiss() }
         }
     }
 
@@ -1191,7 +1280,7 @@ object ComposeUi {
     private fun CountrySheet(a: MainActivity, p: Pal, onDismiss: () -> Unit) {
         val countries = a.tiktokCountries(); val flags = a.tiktokFlags()
         val items = countries.indices.map { i ->
-            Triple("${flags[i]} ${countries[i][1]}", countries[i][0],
+            TileItem("${flags[i]} ${countries[i][1]}", countries[i][0].uppercase(),
                 countries[i][0] == a.tiktokCountryCode())
         }
         Sheet(p, stringResource(R.string.tiktok_country), onDismiss) {
@@ -1200,14 +1289,50 @@ object ComposeUi {
     }
 
     @Composable
-    private fun CaptiveSheet(a: MainActivity, p: Pal, current: String, onDismiss: () -> Unit) {
+    private fun CaptiveSheet(a: MainActivity, s: UiState, p: Pal, current: String,
+                             onDismiss: () -> Unit) {
+        val latMap = remember(s.latency) {
+            (s.latency?.lines() ?: emptyList()).mapNotNull { line ->
+                val parts = line.split("\t")
+                if (parts.size >= 2) parts[0] to parts[1] else null
+            }.toMap()
+        }
+        fun msOf(v: String?) = v?.substringBefore(" ")?.toIntOrNull()
+        val ranked = latMap.values.mapNotNull { msOf(it) }.sorted()
+        fun latColor(ms: Int?): Color? {
+            if (ms == null || ranked.isEmpty()) return null
+            val t = if (ranked.size == 1) 0f
+                else ranked.indexOf(ms).toFloat() / (ranked.size - 1)
+            // Fastest green -> yellow -> orange -> slowest red.
+            return when {
+                t < 0.5f -> lerp(Color(0xFF1FA463), Color(0xFFE3B505), t * 2f)
+                else -> lerp(Color(0xFFE3B505), Color(0xFFD64541), (t - 0.5f) * 2f)
+            }
+        }
+        val fastest = latMap.entries.minByOrNull { msOf(it.value) ?: Int.MAX_VALUE }?.key
         val items = CaptivePresets.IDS.indices.map { i ->
-            Triple(CaptivePresets.NAMES[i],
-                CaptivePresets.HOSTS[i] ?: stringResource(R.string.captive_preset_default_hint),
-                CaptivePresets.IDS[i] == current)
+            val name = CaptivePresets.NAMES[i]
+            val lat = latMap[name]
+            TileItem(
+                if (name == fastest) "⚡ $name" else name,
+                lat ?: "—",
+                CaptivePresets.IDS[i] == current,
+                if (lat != null && msOf(lat) == null) Color(0xFFD64541)
+                else latColor(msOf(lat)))
         }
         Sheet(p, stringResource(R.string.captive_portal_fix), onDismiss) {
+            if (s.latencyRunning) {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = p.trackOn)
+                Spacer(Modifier.height(10.dp))
+            }
             TileGrid(p, items) { i -> a.selectCaptive(CaptivePresets.IDS[i]); onDismiss() }
+            Spacer(Modifier.height(10.dp))
+            SoftButton(p,
+                if (s.latencyRunning) stringResource(R.string.captive_latency_testing)
+                else stringResource(R.string.captive_latency_test),
+                AppIcons.Speed, Modifier.fillMaxWidth()) {
+                if (!s.latencyRunning) a.testCaptiveLatency()
+            }
         }
     }
 }

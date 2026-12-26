@@ -9,7 +9,7 @@ plugins {
 // -PappVersionName=X.Y.Z; versionCode is derived from it (0.1.0 -> 100,
 // 0.1.1 -> 101) so every release can upgrade the previous one. Local builds
 // without the property use the current release version below.
-def appVersionName = (project.findProperty("appVersionName") ?: "0.1.34").toString()
+def appVersionName = (project.findProperty("appVersionName") ?: "0.1.37").toString()
 def appVersionCode = appVersionName.tokenize(".").collect { it as int }.with {
     it[0] * 10000 + it[1] * 100 + it[2]
 }
@@ -43,8 +43,12 @@ android {
 
     buildTypes {
         release {
-            // The app talks to hidden system services through reflection; keep code as-is.
-            minifyEnabled false
+            // R8 shrink: the Compose/icon libraries are large; without this the
+            // APK was 44 MB. Reflection into hidden system services, Shizuku and
+            // the instrumentation broker are protected by proguard-rules.pro.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             if (releaseKeystore) {
                 signingConfig signingConfigs.release
             }
@@ -74,7 +78,7 @@ dependencies {
     implementation "androidx.activity:activity-compose:1.11.0"
     implementation "androidx.compose.ui:ui"
     implementation "androidx.compose.material3:material3"
-    implementation "androidx.compose.material:material-icons-extended"
+    implementation "androidx.compose.material:material-icons-core"
     implementation "dev.rikka.shizuku:api:13.1.5"
     implementation "dev.rikka.shizuku:provider:13.1.5"
     testImplementation "junit:junit:4.13.2"

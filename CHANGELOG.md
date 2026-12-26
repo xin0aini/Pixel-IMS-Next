@@ -6,6 +6,22 @@ workflow builds the signed APK with that version name, and `versionCode` is
 derived from it (0.1.0 → 100, 0.1.1 → 101) so updates install over the
 previous version.
 
+## 0.1.37 — 2026-12-26
+
+- 状态卡标题旁图标改为 5G 信号图标 + WiFi 电话图标（听筒带 Wi-Fi 弧线）两个并排、逐段点亮；右上角 Shizuku/主题药丸左移，去除刷新按钮，语言改为最右边竖向药丸按钮（地球图标，高度与 Shizuku+主题药丸对齐）。
+
+- 网络验证修复弹窗磁贴只显示名称+延迟（不再显示网址），延迟按快慢颜色分级高亮（最快绿、中间黄/橙、最慢红、失败红）；底部弹窗（网络验证/TikTok 国家/主题/语言）磁贴改胶囊药丸形并带逐个弹性入场动效；主页启用已选/恢复原厂两按钮等宽居中占满（修复 weight 传错层级导致靠左）。
+
+- 状态卡图标精简：标题旁 Wi-Fi 图标与信号图标合并为单个组合图标（Wi-Fi 弧线与信号柱同一图形、4G/5G 标注在旁），取消状态卡右上角的大 Wi-Fi/信号/5G 图标组。
+
+- VPN by Google 排除名单改用应用实际图标：通过 PackageManager 读取每个包名的真实图标显示（带缓存、后台加载），取不到时回退 Android 通用图标，不再全部显示通用图标。
+
+- 图标统一：主页左上角图标与启动动画、桌面 app 图标统一为深空轨道图标（深空底+极光轨道环+节点+白色听筒，同一几何绘制），去掉粉蓝块版本。
+
+- 瘦身：APK 从 44 MB 压到 10 MB 内目标——去掉 material-icons-extended（改 material-icons-core + 自有 AppIcons 只含用到的 23 个图标，路径数据来自 Material Icons，Apache-2.0），release 开启 R8 minify + shrinkResources，proguard-rules.pro 保护反射/Shizuku/Instrumentation broker 不被混淆。
+
+- 界面修复：底部弹窗磁贴改紧凑两列（修复 weight 挂错层级导致磁贴拉伸松散）；底部悬浮页签每项等宽、位置与边距按预览修正；测速延迟不再显示在主页卡片外层，改为显示在网络验证修复弹窗的服务器磁贴上（点测速打开弹窗并测速）；图标核对修正（VPN 名单改 Android 图标、主题胶囊图标间距）。
+
 ## 0.1.34 — 2026-12-26
 
 - 修复 v0.1.33 Actions 构建失败（compileReleaseJavaWithJavac）：Java 不能 import Kotlin 扩展函数 setContent、不能直接调用 @Composable 函数，改为 ComposeUi.setAppContent 入口；ImsFeatures.ALL 是 List，改用 size()/get(i)。界面与功能与 0.1.33 相同。
