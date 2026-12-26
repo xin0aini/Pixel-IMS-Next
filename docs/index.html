@@ -4,30 +4,227 @@
 <meta charset="utf-8">
 <meta name="google-site-verification" content="rPb5aAQJ5gCcIvze6vobjS4AXwd2ZpLi3RI5UvorTkY" />
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel IMS Next — VoLTE, VoWiFi, VoNR & Cross-SIM Backup Calling for Google Pixel (Shizuku, No Root)</title>
-<meta name="description" content="Pixel IMS Next enables VoLTE, VoWiFi (Wi-Fi Calling), VoNR, ViLTE, cross-SIM backup calling and per-SIM carrier IMS switches on Google Pixel phones via Shizuku, no root. TikTok network fix, base-station block, Android 18 beta support. English and Simplified Chinese.">
-<meta name="keywords" content="Pixel, IMS, VoLTE, VoWiFi, Wi-Fi Calling, VoNR, ViLTE, cross-SIM, backup calling, Shizuku, carrier config, Pixel 10, Android, TikTok fix">
+<title>Pixel IMS Next — VoLTE, VoWiFi, VoNR & Cross-SIM Backup Calling for Pixel 10 (Shizuku, No Root)</title>
+<meta name="description" content="Pixel IMS Next enables VoLTE, VoWiFi (Wi-Fi Calling), VoNR, ViLTE, cross-SIM backup calling and per-SIM carrier IMS switches on the Pixel 10 series, Android 17 stable through the latest Android 18 beta, via Shizuku with no root. Base-station block, TikTok override country, captive-portal presets with latency test, six themes, English and Simplified Chinese.">
+<meta name="keywords" content="Pixel 10, Pixel 10 Pro XL, IMS, VoLTE, VoWiFi, Wi-Fi Calling, VoNR, ViLTE, cross-SIM, backup calling, Shizuku, no root, carrier config, Android 17, Android 18 beta, TikTok fix, captive portal">
 <link rel="canonical" href="https://xin0aini.github.io/Pixel-IMS-Next/">
-<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6;color:#2b211d;background:#fff5f7}h1{font-size:2rem}a{color:#d14d7d}img{width:220px;border-radius:16px;margin:6px}.btn{display:inline-block;background:#f2789f;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600}</style>
+<meta property="og:title" content="Pixel IMS Next">
+<meta property="og:description" content="Enhanced calling · Seamless network. VoLTE / VoWiFi / VoNR / cross-SIM backup calling for Pixel 10, via Shizuku, no root.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://xin0aini.github.io/Pixel-IMS-Next/">
+<meta property="og:image" content="https://xin0aini.github.io/Pixel-IMS-Next/screenshots/home.png">
+<style>
+:root{
+  --bg1:#ffeef4;--bg2:#e8f3fd;--card:rgba(255,255,255,.78);--card-solid:#fff;
+  --ink:#33222a;--muted:#7a6470;--accent:#f2789f;--accent2:#3e9be0;
+  --row:#fde0ea;--ok:#1f9d5c;--border:rgba(242,120,159,.22);
+  --shadow:0 18px 44px rgba(214,90,140,.16);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg1:#241419;--bg2:#101c2a;--card:rgba(38,26,34,.78);--card-solid:#2a1e27;
+    --ink:#f7e9ef;--muted:#c4a7b4;--row:#3d2733;--border:rgba(242,120,159,.3);
+    --shadow:0 18px 44px rgba(0,0,0,.45)}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink);line-height:1.65;min-height:100vh;
+  background:linear-gradient(160deg,var(--bg1) 0%,var(--bg2) 100%);background-attachment:fixed}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+@keyframes floatIn{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(31,157,92,.35)}50%{box-shadow:0 0 0 12px rgba(31,157,92,0)}}
+.reveal{animation:floatIn .7s cubic-bezier(.2,.9,.25,1.2) both}
+.d1{animation-delay:.08s}.d2{animation-delay:.16s}.d3{animation-delay:.24s}.d4{animation-delay:.32s}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{width:68px;height:68px;border-radius:20px;flex:none;box-shadow:var(--shadow)}
+.logo .ring{transform-origin:50% 50%;animation:spin 14s linear infinite}
+h1{font-size:clamp(1.9rem,5vw,2.7rem);letter-spacing:-.02em;line-height:1.15}
+h1 .next{background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);font-size:1.05rem;margin-top:4px}
+.pills{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--card);
+  border:1px solid var(--border);border-radius:999px;padding:7px 15px;
+  font-size:.88rem;font-weight:600;backdrop-filter:blur(10px)}
+.pill .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:breathe 2.4s infinite}
+.pill button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0}
+.hero{margin-top:30px;background:var(--card);border:1px solid var(--border);
+  border-radius:32px;padding:34px;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+.hero p.lead{font-size:1.16rem;max-width:46em}
+.support{display:inline-block;margin-top:16px;background:var(--row);border-radius:999px;
+  padding:8px 18px;font-weight:700;font-size:.95rem}
+.cta{margin-top:24px;display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:15px 30px;border-radius:999px;
+  font-weight:700;text-decoration:none;font-size:1.02rem;transition:transform .18s,box-shadow .18s}
+.btn:active{transform:scale(.96)}
+.btn.primary{color:#fff;background:linear-gradient(90deg,#f2789f,#9b6dd6 60%,#3e9be0);
+  box-shadow:0 12px 28px rgba(214,90,180,.35)}
+.btn.primary:hover{transform:translateY(-2px)}
+.btn.ghost{color:var(--ink);background:var(--card-solid);border:1px solid var(--border)}
+.btn.ghost:hover{transform:translateY(-2px)}
+h2{font-size:1.55rem;margin:46px 0 18px;letter-spacing:-.01em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:26px;
+  padding:24px;box-shadow:var(--shadow);backdrop-filter:blur(12px);
+  transition:transform .2s}
+.card:hover{transform:translateY(-4px)}
+.card .ico{width:50px;height:50px;border-radius:16px;background:var(--card-solid);
+  display:flex;align-items:center;justify-content:center;font-size:1.45rem;
+  box-shadow:0 6px 16px rgba(214,90,140,.18);margin-bottom:14px}
+.card h3{font-size:1.12rem;margin-bottom:7px}
+.card p{color:var(--muted);font-size:.97rem}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+.shots figure{text-align:center}
+.shots img{width:100%;border-radius:24px;border:1px solid var(--border);
+  box-shadow:var(--shadow);transition:transform .25s}
+.shots img:hover{transform:translateY(-5px) scale(1.02)}
+.shots figcaption{color:var(--muted);font-size:.88rem;margin-top:9px;font-weight:600}
+.note{background:var(--card);border:1px solid var(--border);border-radius:26px;
+  padding:24px 28px;backdrop-filter:blur(12px)}
+.note p{color:var(--muted);margin:6px 0}
+.note a{color:#d14d7d;font-weight:600}
+footer{margin-top:48px;color:var(--muted);font-size:.9rem;text-align:center;line-height:1.8}
+footer a{color:#d14d7d}
+[lang="zh"] .en{display:none}
+html:not([lang="zh"]) .zh{display:none}
+@media (max-width:640px){.hero{padding:24px}.pills{margin-left:0}.btn{flex:1;justify-content:center}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-<h1>Pixel IMS Next</h1>
-<p>VoLTE / VoWiFi (Wi-Fi Calling) / VoNR / ViLTE, cross-SIM backup calling and per-SIM carrier IMS switches for Google Pixel phones — via Shizuku, no root. Interface in English and Simplified Chinese.</p>
-<p><a class="btn" href="https://github.com/xin0aini/Pixel-IMS-Next/releases">Download APK</a>
-<a href="https://github.com/xin0aini/Pixel-IMS-Next">GitHub repository</a></p>
-<h2>Features</h2>
-<ul>
-<li>Cross-SIM backup calling: Wi-Fi calls over the other SIM's mobile data</li>
-<li>Per-SIM IMS switches: VoLTE, VoWiFi, VoNR, ViLTE, UT, USSD over IMS, 5G NSA/SA, NR signal bars, LTE+, APN editing unlock</li>
-<li>Base-station block: lock a roaming SIM onto a rejected network so it never camps on roaming</li>
-<li>TikTok network fix with selectable override country; network validation fix</li>
-<li>Works on Android 18 beta (CVE-2025-48617 workaround), auto-apply after reboot</li>
-<li>Six themes including Monet dynamic color; in-app update check</li>
-</ul>
-<p><img src="screenshots/home.png" alt="Pixel IMS Next home screen">
-<img src="screenshots/sim1.png" alt="Pixel IMS Next SIM 1 switches">
-<img src="screenshots/sim2.png" alt="Pixel IMS Next SIM 2 switches">
-<img src="screenshots/theme.png" alt="Pixel IMS Next themes"></p>
-<p>Open source under the MIT license. Upstream ideas attributed in the repository NOTICE.</p>
+<div class="wrap">
+
+<header class="reveal">
+  <svg class="logo" viewBox="0 0 108 108" role="img" aria-label="Pixel IMS Next icon">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#16283f"/><stop offset="1" stop-color="#0a1424"/>
+      </linearGradient>
+      <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#5eead4"/><stop offset=".5" stop-color="#60a5fa"/>
+        <stop offset="1" stop-color="#f472b6"/>
+      </linearGradient>
+    </defs>
+    <rect width="108" height="108" rx="26" fill="url(#bg)"/>
+    <g class="ring">
+      <circle cx="54" cy="54" r="34" fill="none" stroke="url(#ring)" stroke-width="5"
+        stroke-linecap="round" stroke-dasharray="150 64"/>
+      <circle cx="78" cy="30" r="6" fill="#f9a8d4"/>
+    </g>
+    <path fill="#fff" d="M38 34c0-2 2-4 4-4h6c2 0 3 1 4 3l3 9c0 2-1 3-2 4l-4 3c3 6 8 11 14 14l3-4c1-1 2-2 4-2l9 3c2 1 3 2 3 4v6c0 2-2 4-4 4C55 78 38 61 38 38v-4z" transform="translate(-4 -2) scale(.94)"/>
+  </svg>
+  <div>
+    <h1>Pixel IMS <span class="next">Next</span></h1>
+    <p class="sub"><span class="en">Enhanced calling · Seamless network</span><span class="zh">增强通话 · 无缝网络体验</span></p>
+  </div>
+  <div class="pills">
+    <span class="pill"><span class="dot"></span>Shizuku · <span class="en">No root</span><span class="zh">无需 Root</span></span>
+    <span class="pill"><button type="button" id="langBtn" aria-label="Switch language">🌐 <span class="en">中文</span><span class="zh">English</span></button></span>
+  </div>
+</header>
+
+<section class="hero reveal d1">
+  <p class="lead">
+    <span class="en">VoLTE / VoWiFi (Wi-Fi Calling) / VoNR / ViLTE, cross-SIM backup calling and per-SIM carrier IMS switches for Google Pixel — activated through Shizuku, no root required.</span>
+    <span class="zh">为 Google Pixel 提供 VoLTE / VoWiFi（Wi-Fi 通话）/ VoNR / ViLTE、跨卡备用通话与每卡运营商 IMS 开关——通过 Shizuku 激活，无需 Root。</span>
+  </p>
+  <span class="support">
+    <span class="en">Supported: Pixel 10 series · Android 17 (stable) through the latest Android 18 beta</span>
+    <span class="zh">支持设备：Pixel 10 系列 · Android 17 正式版到 Android 18 最新测试版</span>
+  </span>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/xin0aini/Pixel-IMS-Next/releases">⬇ <span class="en">Download APK</span><span class="zh">下载 APK</span></a>
+    <a class="btn ghost" href="https://github.com/xin0aini/Pixel-IMS-Next">GitHub <span class="en">repository</span><span class="zh">仓库</span></a>
+  </div>
+</section>
+
+<h2 class="reveal d2"><span class="en">Features</span><span class="zh">功能介绍</span></h2>
+<div class="grid reveal d2">
+  <div class="card"><div class="ico">📶</div>
+    <h3><span class="en">Cross-SIM backup calling &amp; Wi-Fi Calling</span><span class="zh">跨卡备用通话与 Wi-Fi 通话</span></h3>
+    <p><span class="en">Place Wi-Fi calls over the other SIM's mobile data when there is no Wi-Fi nearby, with roaming Wi-Fi Calling and Wi-Fi-preferred mode.</span>
+    <span class="zh">附近没有 Wi-Fi 时，借另一张卡的流量打 Wi-Fi 通话；支持漫游 Wi-Fi 通话与优先 Wi-Fi 模式。</span></p></div>
+  <div class="card"><div class="ico">🛰️</div>
+    <h3><span class="en">Do not connect to base station</span><span class="zh">不连接基站</span></h3>
+    <p><span class="en">Force Wi-Fi Calling to avoid roaming charges: the app scans local networks, intersects them with the SIM's forbidden list, and locks the rejected network — auto-detected per SIM, never hardcoded.</span>
+    <span class="zh">强制使用 Wi-Fi Calling，避免消耗漫游套餐：扫描本地基站与 SIM 已拒绝列表取交集并锁定，每卡自动识别，绝不写死。</span></p></div>
+  <div class="card"><div class="ico">🎛️</div>
+    <h3><span class="en">Per-SIM IMS switches</span><span class="zh">每卡 IMS 开关</span></h3>
+    <p><span class="en">VoLTE, VoWiFi, VoNR, ViLTE, UT, USSD over IMS, 5G NSA/SA, NR signal bars, LTE+ and APN editing unlock — written in one batch with read-back verification. Works on Android 18 beta.</span>
+    <span class="zh">VoLTE、VoWiFi、VoNR、ViLTE、UT、USSD over IMS、5G NSA/SA、信号格、LTE+ 与 APN 编辑解锁——批量写入并回读验证，Android 18 测试版可用。</span></p></div>
+  <div class="card"><div class="ico">🎵</div>
+    <h3><span class="en">TikTok override country</span><span class="zh">TikTok 覆盖国家</span></h3>
+    <p><span class="en">Pick the SIM country override from a pill tile sheet (Taiwan by default, 12 countries), enabled per SIM card page.</span>
+    <span class="zh">在药丸弹窗中选择 SIM 国家覆盖（默认台湾，共 12 个国家），在卡片页按卡开启。</span></p></div>
+  <div class="card"><div class="ico">🌍</div>
+    <h3><span class="en">Network validation presets</span><span class="zh">网络验证预设</span></h3>
+    <p><span class="en">Eight captive-portal servers (Google CN, Cloudflare, GrapheneOS, Xiaomi and more) with read-back verification and a latency test, fastest highlighted.</span>
+    <span class="zh">8 个 Captive Portal 验证服务器（Google CN、Cloudflare、GrapheneOS、Xiaomi 等），回读验证加测速，最快高亮。</span></p></div>
+  <div class="card"><div class="ico">🎨</div>
+    <h3><span class="en">Animated interface, six themes</span><span class="zh">动画界面，六套主题</span></h3>
+    <p><span class="en">Jetpack Compose interface with splash animation, elastic buttons and switches, pill sheets and card-name tabs. Pink &amp; Blue Porcelain by default, plus Monet dynamic color. English and Simplified Chinese.</span>
+    <span class="zh">Compose 动画界面：启动动画、弹性按钮与开关、药丸弹窗、卡名页签。默认粉蓝白瓷，另有莫奈取色等共六套主题，支持英文与简体中文。</span></p></div>
+  <div class="card"><div class="ico">✨</div>
+    <h3><span class="en">Auto-apply after reboot</span><span class="zh">重启后自动启用</span></h3>
+    <p><span class="en">Session-only overrides are re-applied on the first app open after a reboot; options already in effect are skipped. Switches only bounce back when an operation actually fails.</span>
+    <span class="zh">重启后第一次打开 app 自动应用上次设置，已生效的选项自动跳过；开关只有操作失败才回弹。</span></p></div>
+  <div class="card"><div class="ico">🛡️</div>
+    <h3><span class="en">Shizuku, no root</span><span class="zh">Shizuku 激活，无需 Root</span></h3>
+    <p><span class="en">One-tap Shizuku activation with a clear status pill, in-app update check, and an append-only operation log.</span>
+    <span class="zh">Shizuku 一键激活与状态药丸、应用内检查更新、追加式操作日志。</span></p></div>
+</div>
+
+<h2 class="reveal d3"><span class="en">Screenshots</span><span class="zh">应用截图</span></h2>
+<div class="shots reveal d3">
+  <figure><img src="screenshots/home.png" alt="Pixel IMS Next home screen" loading="lazy"><figcaption><span class="en">Home</span><span class="zh">主页</span></figcaption></figure>
+  <figure><img src="screenshots/sim1.png" alt="Pixel IMS Next SIM card page" loading="lazy"><figcaption><span class="en">SIM page</span><span class="zh">卡片页</span></figcaption></figure>
+  <figure><img src="screenshots/sim2.png" alt="Pixel IMS Next second SIM card page" loading="lazy"><figcaption><span class="en">Second SIM</span><span class="zh">第二张卡</span></figcaption></figure>
+  <figure><img src="screenshots/tiktok.png" alt="TikTok override country sheet" loading="lazy"><figcaption><span class="en">TikTok country</span><span class="zh">TikTok 国家</span></figcaption></figure>
+  <figure><img src="screenshots/captive.png" alt="Network validation presets with latency" loading="lazy"><figcaption><span class="en">Network validation</span><span class="zh">网络验证</span></figcaption></figure>
+  <figure><img src="screenshots/theme.png" alt="Theme picker" loading="lazy"><figcaption><span class="en">Themes</span><span class="zh">主题</span></figcaption></figure>
+</div>
+
+<h2 class="reveal d4"><span class="en">Install</span><span class="zh">安装</span></h2>
+<div class="note reveal d4">
+  <p><span class="en">1. Install <a href="https://github.com/HSSkyBoy/Shizuku">Shizuku</a> (maintained fork; the official build often fails to open on Android 17+) and start it.</span>
+     <span class="zh">1. 安装 <a href="https://github.com/HSSkyBoy/Shizuku">Shizuku</a>（维护版分支；官方版在 Android 17+ 常无法打开）并启动。</span></p>
+  <p><span class="en">2. Download the APK from <a href="https://github.com/xin0aini/Pixel-IMS-Next/releases">GitHub Releases</a>, install, and grant Shizuku permission.</span>
+     <span class="zh">2. 从 <a href="https://github.com/xin0aini/Pixel-IMS-Next/releases">GitHub Releases</a> 下载 APK 安装，并授予 Shizuku 权限。</span></p>
+  <p><span class="en">Do not use other carrier-config writer apps at the same time; they overwrite each other.</span>
+     <span class="zh">不要同时使用其他 CarrierConfig 写入类应用，它们会互相覆盖。</span></p>
+</div>
+
+<footer>
+  <p>
+    <span class="en">Open source under the MIT license. Upstream ideas are attributed in the repository
+    <a href="https://github.com/xin0aini/Pixel-IMS-Next/blob/main/NOTICE.md">NOTICE</a>:
+    KangweiZhu/Backup-Calling-Fixer-for-Pixel (MIT),
+    4plashy-disprized/pixel-ims-apn-tuner (MIT),
+    ryfineZ/carrier-ims-for-pixel (Apache-2.0) — no upstream source code copied.</span>
+    <span class="zh">以 MIT 许可开源。上游思路已在仓库
+    <a href="https://github.com/xin0aini/Pixel-IMS-Next/blob/main/NOTICE.md">NOTICE</a> 中标注：
+    KangweiZhu/Backup-Calling-Fixer-for-Pixel（MIT）、
+    4plashy-disprized/pixel-ims-apn-tuner（MIT）、
+    ryfineZ/carrier-ims-for-pixel（Apache-2.0）——未复制上游源码。</span>
+  </p>
+  <p>
+    <span class="en">Unofficial project, not affiliated with or endorsed by Google. “Pixel” is a trademark of Google LLC.</span>
+    <span class="zh">非官方项目，与 Google 无关联、未获其背书。“Pixel”是 Google LLC 的商标。</span>
+  </p>
+</footer>
+
+</div>
+<script>
+(function(){
+  var btn=document.getElementById('langBtn');
+  function set(lang){document.documentElement.lang=lang;try{localStorage.setItem('pin-lang',lang)}catch(e){}}
+  var saved=null;try{saved=localStorage.getItem('pin-lang')}catch(e){}
+  if(saved){set(saved)}else if((navigator.language||'').toLowerCase().indexOf('zh')===0){set('zh')}
+  btn.addEventListener('click',function(){
+    set(document.documentElement.lang==='zh'?'en':'zh');
+  });
+})();
+</script>
 </body>
 </html>
