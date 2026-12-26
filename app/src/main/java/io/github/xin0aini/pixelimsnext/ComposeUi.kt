@@ -296,13 +296,14 @@ object ComposeUi {
                     Text(stringResource(R.string.app_subtitle_preview),
                         fontSize = 13.sp, color = p.sub, maxLines = 1)
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(horizontalAlignment = Alignment.End,
+                    modifier = Modifier.padding(end = 8.dp)) {
                     if (showBadge && s.shizukuText.isNotEmpty()) {
                         Pressable(onClick = { a.onShizukuBadge() }) {
                             Row(
                                 Modifier.clip(RoundedCornerShape(50))
                                     .background(if (s.shizukuOk) Color(0xFFE2F5EA) else Color(0xFFFBE7E2))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    .height(28.dp).padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(Modifier.size(8.dp).clip(CircleShape)
@@ -319,7 +320,7 @@ object ComposeUi {
                         Row(
                             Modifier.clip(RoundedCornerShape(50))
                                 .background(p.card.copy(alpha = 0.85f))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .height(28.dp).padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(14.dp).clip(CircleShape)
@@ -332,13 +333,22 @@ object ComposeUi {
                         }
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { langSheet = true }) {
-                    Text(stringResource(R.string.language), color = p.accent, fontSize = 13.sp)
-                }
-                TextButton(onClick = { a.refreshNow() }) {
-                    Text(stringResource(R.string.refresh), color = p.accent, fontSize = 13.sp)
+                // Language: vertical pill at the far right, same total height
+                // as the Shizuku + theme pills stacked beside it.
+                Pressable(onClick = { langSheet = true }) {
+                    Column(
+                        Modifier.width(44.dp).height(if (showBadge && s.shizukuText.isNotEmpty()) 62.dp else 28.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(p.card.copy(alpha = 0.85f))
+                            .padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(AppIcons.Public, null, Modifier.size(16.dp), tint = p.accent)
+                        Spacer(Modifier.height(3.dp))
+                        Text(stringResource(R.string.language), fontSize = 11.sp,
+                            color = p.text, maxLines = 1)
+                    }
                 }
             }
         }
@@ -521,40 +531,49 @@ object ComposeUi {
         }
     }
 
-    // Single combined icon: Wi-Fi arcs fused over signal bars in one glyph,
-    // with the 4G/5G label tucked at its upper right.
+    // Two icons side by side: a 5G signal icon (bars + 5G label) and a
+    // Wi-Fi Calling icon (handset with Wi-Fi arcs at its upper right),
+    // both lighting up segment by segment.
     @Composable
     private fun SignalGroup(p: Pal, techLabel: String, active: Boolean) {
         val t = rememberInfiniteTransition(label = "sig")
         val phase by t.animateFloat(0f, 4f,
             infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "phase")
+        val col = if (active) Color(0xFF3E9BE0) else p.sub
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(width = 30.dp, height = 22.dp)) {
-                val col = if (active) Color(0xFF3E9BE0) else p.sub
-                // signal bars along the bottom
-                val bw = size.width * 0.13f
+            // 5G signal: four bars lighting in sequence
+            Canvas(Modifier.size(width = 22.dp, height = 20.dp)) {
+                val bw = size.width * 0.16f
                 for (i in 0 until 4) {
-                    val h = size.height * (0.28f + i * 0.16f)
+                    val h = size.height * (0.30f + i * 0.22f)
                     val a = if (phase > i - 0.5f) 1f else 0.3f
                     drawRoundRect(col.copy(alpha = a),
-                        Offset(size.width * 0.06f + i * bw * 1.45f, size.height - h),
+                        Offset(i * bw * 1.55f, size.height - h),
                         Size(bw, h), androidx.compose.ui.geometry.CornerRadius(2f, 2f))
                 }
-                // Wi-Fi arcs rising from a dot above the bars, same glyph
-                val cx = size.width * 0.42f
-                val cy = size.height * 0.52f
-                for (i in 0 until 3) {
-                    val r = size.minDimension * (0.20f + i * 0.20f)
-                    val a = if (phase > i) 1f else 0.3f
-                    drawArc(col.copy(alpha = a), 215f, 110f, false,
-                        Offset(cx - r, cy - r), Size(r * 2, r * 2),
-                        style = Stroke(3.5f, cap = StrokeCap.Round))
-                }
-                drawCircle(col, 2.5f, Offset(cx, cy))
             }
             if (techLabel.isNotEmpty()) {
+                Spacer(Modifier.width(2.dp))
                 Text(techLabel, fontSize = 12.sp,
                     fontWeight = FontWeight.Bold, color = p.accent)
+            }
+            Spacer(Modifier.width(8.dp))
+            // Wi-Fi Calling: handset with Wi-Fi arcs rising from its top right
+            Box(Modifier.size(24.dp)) {
+                Icon(Icons.Filled.Phone, null,
+                    Modifier.size(17.dp).align(Alignment.BottomStart), tint = col)
+                Canvas(Modifier.size(15.dp).align(Alignment.TopEnd)) {
+                    val cx = size.width * 0.30f
+                    val cy = size.height * 0.78f
+                    for (i in 0 until 3) {
+                        val r = size.minDimension * (0.24f + i * 0.26f)
+                        val a = if (phase > i) 1f else 0.3f
+                        drawArc(col.copy(alpha = a), 215f, 110f, false,
+                            Offset(cx - r, cy - r), Size(r * 2, r * 2),
+                            style = Stroke(3f, cap = StrokeCap.Round))
+                    }
+                    drawCircle(col, 2.2f, Offset(cx, cy))
+                }
             }
         }
     }

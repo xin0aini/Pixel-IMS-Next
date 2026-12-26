@@ -6,7 +6,9 @@ workflow builds the signed APK with that version name, and `versionCode` is
 derived from it (0.1.0 → 100, 0.1.1 → 101) so updates install over the
 previous version.
 
-## 未发布（test 分支）
+## 0.1.37 — 2026-12-26
+
+- 状态卡标题旁图标改为 5G 信号图标 + WiFi 电话图标（听筒带 Wi-Fi 弧线）两个并排、逐段点亮；右上角 Shizuku/主题药丸左移，去除刷新按钮，语言改为最右边竖向药丸按钮（地球图标，高度与 Shizuku+主题药丸对齐）。
 
 - 网络验证修复弹窗磁贴只显示名称+延迟（不再显示网址），延迟按快慢颜色分级高亮（最快绿、中间黄/橙、最慢红、失败红）；底部弹窗（网络验证/TikTok 国家/主题/语言）磁贴改胶囊药丸形并带逐个弹性入场动效；主页启用已选/恢复原厂两按钮等宽居中占满（修复 weight 传错层级导致靠左）。
 
