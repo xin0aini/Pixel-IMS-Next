@@ -9,10 +9,14 @@ The app interface supports **English and Simplified Chinese**
 (switchable in-app); screenshots below are in English.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="220" alt="Pixel IMS Next home">
-  <img src="docs/screenshots/sim1.png" width="220" alt="Pixel IMS Next SIM 1">
-  <img src="docs/screenshots/sim2.png" width="220" alt="Pixel IMS Next SIM 2">
-  <img src="docs/screenshots/theme.png" width="220" alt="Pixel IMS Next themes">
+  <img src="docs/screenshots/home.png" width="180" alt="Pixel IMS Next home">
+  <img src="docs/screenshots/sim1.png" width="180" alt="Pixel IMS Next SIM 1">
+  <img src="docs/screenshots/sim2.png" width="180" alt="Pixel IMS Next SIM 2">
+</p>
+<p align="center">
+  <img src="docs/screenshots/tiktok.png" width="180" alt="TikTok override country">
+  <img src="docs/screenshots/captive.png" width="180" alt="Network validation presets">
+  <img src="docs/screenshots/theme.png" width="180" alt="Pixel IMS Next themes">
 </p>
 
 [中文说明](README.zh-CN.md)
@@ -54,16 +58,23 @@ Detection is per SIM — nothing is hardcoded.
 - **TikTok network fix**: overrides the SIM country ISO apps read
   (selectable country, default Taiwan `tw`) for mainland-China SIMs.
   Does not change modem MCC/MNC.
-- **Network validation fix**: repairs "connected, no internet"
-  captive-portal checks.
+- **Network validation fix**: captive-portal server presets
+  (Google CN / Google / Cloudflare / GrapheneOS / Xiaomi / Huawei /
+  vivo / Samsung CN) with read-back verification and a built-in
+  latency test — results shown per server, color-coded fastest to
+  slowest, so you can pick the quickest reachable endpoint.
 
 ### Interface
-Bottom tabs (Home / SIM 1 / SIM 2 / Log), status dashboard with both
-SIMs' active features, append-only timestamped activity log, compact
-Shizuku status badge, six themes (Pink & Blue Porcelain by default,
-Monet dynamic color, Coral Porcelain, Mint, Lavender, Ocean Blue)
-with light/dark mode, in-app update check against GitHub Releases,
-and English / Simplified Chinese interface.
+Jetpack Compose animated interface: splash animation, elastic
+buttons and switches, pill bottom-sheet pickers, and a floating tab
+bar whose SIM tabs show each enabled card's carrier name (tabs appear
+and disappear with the enabled cards). Status dashboard with both
+SIMs' active features, Shizuku / theme / language pills, append-only
+timestamped activity log, six themes (Pink & Blue Porcelain by
+default, Monet dynamic color, Coral Porcelain, Mint, Lavender, Ocean
+Blue) with light/dark mode, in-app update check against GitHub
+Releases, and English / Simplified Chinese interface. Switches stay
+on while a change is applying and only bounce back if it fails.
 
 ## Install
 
