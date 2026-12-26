@@ -1078,10 +1078,13 @@ object ComposeUi {
                     }
                 }
             }
+            item {
+                Entrance(1) { CarrierProfileCard(a, p, o) }
+            }
             val feats = o.optJSONObject("features")
             if (feats != null) {
                 item {
-                    Entrance(1) {
+                    Entrance(2) {
                         GlassCard(p) {
                             Text(stringResource(R.string.section_ims).uppercase(),
                                 fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.accent)
@@ -1114,7 +1117,7 @@ object ComposeUi {
                 }
             }
             item {
-                Entrance(2) {
+                Entrance(3) {
                     GlassCard(p) {
                         if (o.has("crossSimAvailable")) {
                             val v = o.optBoolean("crossSimAvailable")
@@ -1156,6 +1159,82 @@ object ComposeUi {
                 }
             }
             item { Spacer(Modifier.height(6.dp)) }
+        }
+    }
+
+    // ---- carrier profile (built-in database, display only) ----
+
+    @Composable
+    private fun CarrierProfileCard(a: MainActivity, p: Pal, o: JSONObject) {
+        val sub = o.optInt("subId")
+        val mccMnc = o.optString("homeMcc") + o.optString("homeMnc")
+        val ctx = LocalContext.current
+        val match by produceState<CarrierDb.Match?>(null, sub, mccMnc,
+            o.optString("spn"), o.optString("gid1"), o.optInt("carrierId", -1)) {
+            value = withContext(Dispatchers.IO) {
+                CarrierDb.match(ctx, mccMnc, o.optString("spn", null),
+                    o.optString("gid1", null), o.optString("imsiPrefix", null),
+                    o.optString("iccidPrefix", null), o.optInt("carrierId", -1))
+            }
+        }
+        val dbSize by produceState(0) {
+            value = withContext(Dispatchers.IO) { CarrierDb.size(ctx) }
+        }
+        GlassCard(p) {
+            Text(stringResource(R.string.carrier_profile).uppercase(),
+                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.accent)
+            Spacer(Modifier.height(6.dp))
+            val m = match
+            if (m == null) {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = p.trackOn)
+            } else {
+                val prof = m.profile
+                val title = prof?.displayName(o.optString("carrierName"))
+                    ?: stringResource(R.string.carrier_generic_name)
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.text)
+                val meta = listOfNotNull(
+                    mccMnc.ifEmpty { null },
+                    prof?.countryName()?.ifEmpty { null },
+                    stringResource(when (m.kind) {
+                        "mvno" -> R.string.carrier_match_mvno
+                        "exact" -> R.string.carrier_match_exact
+                        "carrierId" -> R.string.carrier_match_carrierid
+                        "mccMnc" -> R.string.carrier_match_mccmnc
+                        else -> R.string.carrier_match_generic
+                    })
+                ).joinToString(" · ")
+                Text(meta, fontSize = 13.sp, color = p.sub)
+                if (prof != null) {
+                    val chips = mutableListOf<String>()
+                    if (prof.flags.contains('i')) chips.add("IMS APN")
+                    if (prof.flags.contains('x')) chips.add("XCAP")
+                    if (prof.flags.contains('m')) chips.add("MMS")
+                    if (prof.flags.contains('d')) chips.add("Internet")
+                    if (prof.flags.contains('u')) chips.add("Hotspot")
+                    if (prof.ccBool("volte")) chips.add("VoLTE")
+                    if (prof.ccBool("wfc")) chips.add("VoWiFi")
+                    if (prof.ccBool("vt")) chips.add("ViLTE")
+                    if (prof.ccBool("vonr")) chips.add("VoNR")
+                    if (prof.ccBool("ut")) chips.add("UT")
+                    if (prof.ccBool("ussd")) chips.add("USSD")
+                    if (prof.ccBool("crossSim")) chips.add("Cross-SIM")
+                    if (chips.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        FlowRowCapsules(p, chips.map { it to Icons.Filled.Check })
+                    }
+                    val net = prof.apnFor("default")
+                    val ims = prof.apnFor("ims")
+                    if (net.isNotEmpty() || ims.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(stringResource(R.string.carrier_apn_line,
+                            net.ifEmpty { "—" }, ims.ifEmpty { "—" }),
+                            fontSize = 13.sp, color = p.sub)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.carrier_profile_hint, dbSize),
+                    fontSize = 12.sp, color = p.sub)
+            }
         }
     }
 

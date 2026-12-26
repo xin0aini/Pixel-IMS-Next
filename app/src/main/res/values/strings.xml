@@ -199,4 +199,13 @@
     <string name="status_subtitle">Network optimized, call quality stable</string>
     <string name="captive_latency_title">Server latency</string>
     <string name="captive_latency_testing">Testing…</string>
+    <string name="carrier_profile">Carrier profile</string>
+    <string name="carrier_profile_hint">Built-in database of %1$d carriers (AOSP data). Display only for now; nothing is written.</string>
+    <string name="carrier_match_mvno">MVNO rule matched</string>
+    <string name="carrier_match_exact">Auto-matched</string>
+    <string name="carrier_match_carrierid">Carrier ID matched</string>
+    <string name="carrier_match_mccmnc">Same MCC/MNC, rule not confirmed</string>
+    <string name="carrier_match_generic">No match — generic GSMA TS.32 fallback</string>
+    <string name="carrier_generic_name">Generic profile (GSMA TS.32)</string>
+    <string name="carrier_apn_line">Internet APN %1$s · IMS APN %2$s</string>
 </resources>

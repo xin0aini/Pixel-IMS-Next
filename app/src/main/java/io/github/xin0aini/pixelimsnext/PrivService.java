@@ -329,6 +329,15 @@ public class PrivService extends IPrivService.Stub {
                     o.put("homeMcc", info.getMccString());
                     o.put("homeMnc", info.getMncString());
                     o.put("carrierName", String.valueOf(info.getCarrierName()));
+                    // ICCID prefix only: enough for MVNO iccid rules, never the
+                    // full identifier.
+                    try {
+                        String icc = info.getIccId();
+                        if (icc != null && icc.length() > 7) {
+                            o.put("iccidPrefix", icc.substring(0, Math.min(10, icc.length())));
+                        }
+                    } catch (Throwable ignored) {
+                    }
                 }
                 try {
                     TelephonyManager tm = context()
@@ -336,6 +345,18 @@ public class PrivService extends IPrivService.Stub {
                             .createForSubscriptionId(sub);
                     o.put("servingOperator", tm.getNetworkOperator());
                     o.put("networkRoaming", tm.isNetworkRoaming());
+                    // Carrier-profile matching inputs (display only). IMSI is
+                    // truncated to a prefix for MVNO imsi rules.
+                    try { o.put("spn", tm.getSimOperatorName()); } catch (Throwable ignored) { }
+                    try { o.put("gid1", tm.getGroupIdLevel1()); } catch (Throwable ignored) { }
+                    try {
+                        String imsi = tm.getSubscriberId();
+                        if (imsi != null && imsi.length() > 5) {
+                            o.put("imsiPrefix", imsi.substring(0, Math.min(10, imsi.length())));
+                        }
+                    } catch (Throwable ignored) { }
+                    try { o.put("carrierId", tm.getSimCarrierId()); } catch (Throwable ignored) { }
+                    try { o.put("simCountryIso", tm.getSimCountryIso()); } catch (Throwable ignored) { }
                 } catch (Throwable t) {
                     o.put("servingError", err(t));
                 }
