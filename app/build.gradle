@@ -43,8 +43,12 @@ android {
 
     buildTypes {
         release {
-            // The app talks to hidden system services through reflection; keep code as-is.
-            minifyEnabled false
+            // R8 shrink: the Compose/icon libraries are large; without this the
+            // APK was 44 MB. Reflection into hidden system services, Shizuku and
+            // the instrumentation broker are protected by proguard-rules.pro.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             if (releaseKeystore) {
                 signingConfig signingConfigs.release
             }
@@ -74,7 +78,7 @@ dependencies {
     implementation "androidx.activity:activity-compose:1.11.0"
     implementation "androidx.compose.ui:ui"
     implementation "androidx.compose.material3:material3"
-    implementation "androidx.compose.material:material-icons-extended"
+    implementation "androidx.compose.material:material-icons-core"
     implementation "dev.rikka.shizuku:api:13.1.5"
     implementation "dev.rikka.shizuku:provider:13.1.5"
     testImplementation "junit:junit:4.13.2"
