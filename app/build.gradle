@@ -9,7 +9,7 @@ plugins {
 // -PappVersionName=X.Y.Z; versionCode is derived from it (0.1.0 -> 100,
 // 0.1.1 -> 101) so every release can upgrade the previous one. Local builds
 // without the property use the current release version below.
-def appVersionName = (project.findProperty("appVersionName") ?: "0.1.37").toString()
+def appVersionName = (project.findProperty("appVersionName") ?: "0.1.38").toString()
 def appVersionCode = appVersionName.tokenize(".").collect { it as int }.with {
     it[0] * 10000 + it[1] * 100 + it[2]
 }
