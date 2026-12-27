@@ -6,6 +6,10 @@ workflow builds the signed APK with that version name, and `versionCode` is
 derived from it (0.1.0 → 100, 0.1.1 → 101) so updates install over the
 previous version.
 
+## 0.1.41-test — 2026-12-27
+
+- 修复运营商补全 StackOverflowError（bundleWithFill 自我递归，改为 ImsFeatures.bundleFor）；APN 写入改走 broker 采用 shell 权限身份（含 WRITE_APN_SETTINGS）并回读验证，仍失败时档案卡显示失败状态并提供复制 APN 参数/跳转系统 APN 设置手动添加，不再假报已验证；补全失败不再标记观察中/已验证，同版本不重复重试、更新后自动重试；移除 QUERY_ALL_PACKAGES 权限（改用 launcher 可见性声明），降低 Play Protect 警告触发因素。
+
 ## 0.1.40-test — 2026-12-27
 
 - 运营商数据自动补全（二期+三期合并）：对照已开启的 IMS 开关，自动匹配内置档案并补全 Pixel 缺失的数据（IMS/MMS/XCAP APN、MTU、通用 User-Agent/SIP 模板合并进 CarrierConfig 覆盖）；原厂数据落后（功能开启但 IMS 未注册且档案值不同）先覆盖并快照原厂值，随后后台静默检测 IMS 注册稳定性并结合用户拨号测试判定——拨号成功确认保持，拨号失败或注册不稳定自动回退到仅缺失补全，无测试则 24 小时/重启到期判定；保活组合为观察期前台服务 + 持久化周期任务 + 开机接收器，app 被杀/重启后检测与回退仍可执行；匹配置信低不覆盖，通用兜底不写入；档案卡显示缺失/观察中/已验证/已回退状态并可撤销补全。

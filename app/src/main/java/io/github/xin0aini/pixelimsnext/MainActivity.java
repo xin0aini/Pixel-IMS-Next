@@ -427,7 +427,9 @@ public class MainActivity extends ComponentActivity {
                 case "carrierFillRollback": {
                     String sim = simName(e.optInt("subId"));
                     if ("apnWriteFailed".equals(error)) {
-                        line = getString(R.string.log_carrier_fill_apn_failed, sim);
+                        String detail = e.optString("detail");
+                        line = getString(R.string.log_carrier_fill_apn_failed, sim)
+                                + (detail.isEmpty() ? "" : " [" + detail + "]");
                     } else if (error != null) {
                         line = getString(R.string.log_carrier_fill, sim, error);
                     } else {
@@ -2869,6 +2871,22 @@ public class MainActivity extends ComponentActivity {
             out.put("overrides", plan.optInt("overrides"));
             out.put("confidence", plan.optString("confidence"));
             out.put("pendingRollback", state.optBoolean("pendingRollback"));
+            JSONArray manual = new JSONArray();
+            JSONArray planItems = plan.optJSONArray("items");
+            for (int i = 0; planItems != null && i < planItems.length(); i++) {
+                JSONObject it = planItems.optJSONObject(i);
+                if (it == null || !"apn".equals(it.optString("kind"))) continue;
+                JSONArray row = it.optJSONArray("row");
+                JSONObject m = new JSONObject();
+                m.put("name", "PixelIMSNext " + it.optString("type")
+                        .toUpperCase(java.util.Locale.ROOT));
+                m.put("apn", row == null ? "" : row.optString(1));
+                m.put("type", it.optString("type"));
+                m.put("mcc", it.optString("mcc"));
+                m.put("mnc", it.optString("mnc"));
+                manual.put(m);
+            }
+            out.put("manualApns", manual);
             return out.toString();
         } catch (Exception e) {
             return "{}";
@@ -2943,6 +2961,11 @@ public class MainActivity extends ComponentActivity {
                         return;
                     }
                     if (items == null || items.length() == 0) return;
+                    if (CarrierFill.STATE_FAILED.equals(st)
+                            && plan.optString("hash").equals(state.optString("hash"))
+                            && state.optInt("failedVersion", -1) == appVersionCode()) {
+                        return;
+                    }
                     if (CarrierFill.STATE_OBSERVING.equals(st)
                             || CarrierFill.STATE_VERIFIED.equals(st)
                             || CarrierFill.STATE_ROLLEDBACK.equals(st)) {
@@ -2971,11 +2994,18 @@ public class MainActivity extends ComponentActivity {
                                     .optString("action"))) hasOverride = true;
                         }
                         String raw = service.applyCarrierFill(subId, items.toString());
-                        appendLog(formatEvents(new JSONArray(raw)));
+                        JSONArray evts = new JSONArray(raw);
+                        appendLog(formatEvents(evts));
+                        boolean failed = false;
+                        for (int j = 0; j < evts.length(); j++) {
+                            JSONObject e = evts.optJSONObject(j);
+                            if (e != null && e.has("error")) failed = true;
+                        }
                         JSONObject next = new JSONObject();
-                        next.put("state", hasOverride
-                                ? CarrierFill.STATE_OBSERVING
+                        next.put("state", failed ? CarrierFill.STATE_FAILED
+                                : hasOverride ? CarrierFill.STATE_OBSERVING
                                 : CarrierFill.STATE_VERIFIED);
+                        next.put("failedVersion", appVersionCode());
                         next.put("hash", plan.optString("hash"));
                         next.put("items", items);
                         next.put("subId", subId);
@@ -2991,7 +3021,7 @@ public class MainActivity extends ComponentActivity {
                         CarrierFill.log(this, "carrier completion applied ("
                                 + items.length() + " items, override=" + hasOverride
                                 + ") " + sub.optString("name"));
-                        if (hasOverride) {
+                        if (hasOverride && !failed) {
                             main.post(() -> {
                                 requestWatchPermissions();
                                 CarrierWatchService.startIfNeeded(this);
@@ -3005,6 +3035,39 @@ public class MainActivity extends ComponentActivity {
                     CarrierFill.log(this, "carrier completion failed: " + e);
                 }
             });
+        }
+    }
+
+    private int appVersionCode() {
+        try {
+            return (int) getPackageManager()
+                    .getPackageInfo(getPackageName(), 0).getLongVersionCode();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** Manual APN fallback: copy parameters for system APN settings. */
+    public void copyManualApn(String text) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("APN", text));
+        }
+        appendLog(getString(R.string.carrier_fill_apn_copied));
+        refresh();
+    }
+
+    public void openApnSettings() {
+        try {
+            startActivity(new android.content.Intent(
+                    android.provider.Settings.ACTION_APN_SETTINGS));
+        } catch (Exception e) {
+            try {
+                startActivity(new android.content.Intent(
+                        android.provider.Settings.ACTION_WIRELESS_SETTINGS));
+            } catch (Exception ignored) {
+            }
         }
     }
 

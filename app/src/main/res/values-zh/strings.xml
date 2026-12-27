@@ -212,6 +212,10 @@
     <string name="carrier_fill_idle">已开启开关的运营商数据完整</string>
     <string name="carrier_fill_low">匹配未确认 · 不会写入覆盖</string>
     <string name="carrier_fill_undo">撤销补全</string>
+    <string name="carrier_fill_failed">补全失败 · 见日志；APN 可在下方手动添加</string>
+    <string name="carrier_fill_apn_copy">复制 APN 参数</string>
+    <string name="carrier_fill_apn_open">打开系统 APN 设置</string>
+    <string name="carrier_fill_apn_copied">APN 参数已复制 · 到系统 APN 设置中粘贴添加</string>
     <string name="watch_channel">运营商数据观察</string>
     <string name="watch_title">正在观察运营商数据稳定性</string>
     <string name="watch_text">后台检测 IMS 注册状态，不稳定的覆盖会自动回退。</string>

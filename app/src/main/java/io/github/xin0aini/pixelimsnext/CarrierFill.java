@@ -40,6 +40,7 @@ public final class CarrierFill {
     public static final String STATE_OBSERVING = "observing";
     public static final String STATE_VERIFIED = "verified";
     public static final String STATE_ROLLEDBACK = "rolledback";
+    public static final String STATE_FAILED = "failed";
 
     static final long OBSERVE_MS = 24L * 60 * 60 * 1000;
     static final int MAX_DROPS = 3;

@@ -59,7 +59,8 @@ public class BrokerInstrumentation extends Instrumentation {
         try {
             getUiAutomation().adoptShellPermissionIdentity(
                     "android.permission.MODIFY_PHONE_STATE",
-                    "android.permission.READ_PRIVILEGED_PHONE_STATE");
+                    "android.permission.READ_PRIVILEGED_PHONE_STATE",
+                    "android.permission.WRITE_APN_SETTINGS");
             try {
                 run(arguments == null ? new Bundle() : arguments, result);
                 result.putString("ok", "true");
@@ -396,8 +397,70 @@ public class BrokerInstrumentation extends Instrumentation {
             case "wfcGet":
                 putWfcState(mmTel(context, subId), result);
                 break;
+            case "apnInsert":
+            case "apnDelete": {
+                // APN write via adopted shell identity: the shell content
+                // command is denied on Android 18, but WRITE_APN_SETTINGS
+                // adopted here may still be honored by TelephonyProvider.
+                // Read back and report verified honestly either way.
+                String json = new String(Base64.decode(
+                        args.getString("item", ""), Base64.URL_SAFE),
+                        StandardCharsets.UTF_8);
+                JSONObject item = new JSONObject(json);
+                String type = item.optString("type");
+                String name = "PixelIMSNext "
+                        + type.toUpperCase(java.util.Locale.ROOT);
+                android.net.Uri uri = android.net.Uri.parse(
+                        "content://telephony/carriers");
+                String where = "name=? AND mcc=? AND mnc=?";
+                String[] whereArgs = {name, item.optString("mcc"),
+                        item.optString("mnc")};
+                if ("apnDelete".equals(op)) {
+                    context.getContentResolver().delete(uri, where, whereArgs);
+                } else if (!apnExists(context, uri, where, whereArgs)) {
+                    org.json.JSONArray row = item.optJSONArray("row");
+                    String[] cols = {"name", "apn", "type", "protocol",
+                            "roaming_protocol", "mmsc", "mmsproxy", "mmsport",
+                            "proxy", "port", "user", "password", "authtype",
+                            "mtu", "network_type_bitmask"};
+                    android.content.ContentValues values =
+                            new android.content.ContentValues();
+                    for (int i = 0; row != null && i < cols.length
+                            && i < row.length(); i++) {
+                        String v = i == 0 ? name : row.optString(i);
+                        if (v == null || v.isEmpty()) continue;
+                        if (cols[i].equals("authtype") || cols[i].equals("mtu")
+                                || cols[i].equals("network_type_bitmask")) {
+                            try { values.put(cols[i], Integer.parseInt(v)); }
+                            catch (NumberFormatException ignored) { }
+                        } else {
+                            values.put(cols[i], v);
+                        }
+                    }
+                    values.put("mcc", item.optString("mcc"));
+                    values.put("mnc", item.optString("mnc"));
+                    values.put("numeric", item.optString("mcc")
+                            + item.optString("mnc"));
+                    values.put("current", 1);
+                    context.getContentResolver().insert(uri, values);
+                }
+                boolean exists = apnExists(context, uri, where, whereArgs);
+                result.putString("verified", String.valueOf(
+                        "apnDelete".equals(op) ? !exists : exists));
+                break;
+            }
             default:
                 throw new IllegalArgumentException("unknown op " + op);
+        }
+    }
+
+    private static boolean apnExists(Context context, android.net.Uri uri,
+            String where, String[] whereArgs) {
+        try (android.database.Cursor c = context.getContentResolver().query(
+                uri, new String[]{"_id"}, where, whereArgs, null)) {
+            return c != null && c.moveToFirst();
+        } catch (Throwable t) {
+            return false;
         }
     }
 

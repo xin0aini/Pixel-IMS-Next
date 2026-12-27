@@ -993,7 +993,7 @@ public class PrivService extends IPrivService.Stub {
 
     /** Feature bundle plus carrier-completion extras (override replaces, so merge always). */
     private static PersistableBundle bundleWithFill(int subId, Map<String, Boolean> desired) {
-        PersistableBundle bundle = bundleWithFill(subId, desired);
+        PersistableBundle bundle = ImsFeatures.bundleFor(desired, tiktokCountry);
         JSONObject fill = fillExtras.get(subId);
         if (fill != null) {
             java.util.Iterator<String> keys = fill.keys();
@@ -1223,6 +1223,8 @@ public class PrivService extends IPrivService.Stub {
      * port, user, password, authtype, mtu, bitmask]. Original APNs are
      * never modified or deleted. Returns true when read-back finds it.
      */
+    private static String lastApnError = "";
+
     private static boolean insertApn(JSONObject item) {
         JSONArray row = item.optJSONArray("row");
         String mcc = item.optString("mcc"), mnc = item.optString("mnc");
@@ -1250,11 +1252,29 @@ public class PrivService extends IPrivService.Stub {
         cmd.append(" --bind mnc:s:").append(shQuote(mnc));
         cmd.append(" --bind numeric:s:").append(shQuote(mcc + mnc));
         cmd.append(" --bind current:i:1");
-        exec(cmd.toString());
+        String out = exec(cmd.toString());
+        lastApnError = out == null ? "" : out.trim();
         JSONArray after = queryApns(mcc, mnc);
         for (int i = 0; i < after.length(); i++) {
             JSONObject a = after.optJSONObject(i);
             if (a != null && markerName(type).equals(a.optString("name"))) return true;
+        }
+        // Shell content insert is denied on Android 18 (no APN write
+        // permission for shell). Retry through the broker, which adopts
+        // the shell permission identity including WRITE_APN_SETTINGS.
+        try {
+            String encoded = Base64.encodeToString(item.toString()
+                    .getBytes(StandardCharsets.UTF_8),
+                    Base64.URL_SAFE | Base64.NO_WRAP);
+            JSONObject r = brokerCall("op", "apnInsert", "subId", "0",
+                    "item", encoded);
+            if (brokerOk(r) && "true".equals(r.optString("verified"))) {
+                lastApnError = "";
+                return true;
+            }
+            lastApnError = r.optString("error", lastApnError);
+        } catch (Throwable t) {
+            lastApnError = err(t);
         }
         return false;
     }
@@ -1268,7 +1288,19 @@ public class PrivService extends IPrivService.Stub {
         JSONArray after = queryApns(mcc, mnc);
         for (int i = 0; i < after.length(); i++) {
             JSONObject a = after.optJSONObject(i);
-            if (a != null && markerName(type).equals(a.optString("name"))) return false;
+            if (a != null && markerName(type).equals(a.optString("name"))) {
+                try {
+                    String encoded = Base64.encodeToString(item.toString()
+                            .getBytes(StandardCharsets.UTF_8),
+                            Base64.URL_SAFE | Base64.NO_WRAP);
+                    JSONObject r = brokerCall("op", "apnDelete", "subId", "0",
+                            "item", encoded);
+                    return brokerOk(r)
+                            && "true".equals(r.optString("verified"));
+                } catch (Throwable t) {
+                    return false;
+                }
+            }
         }
         return true;
     }
@@ -1330,7 +1362,8 @@ public class PrivService extends IPrivService.Stub {
                             "id", it.optString("id"), "action", it.optString("action"),
                             "verified", ok,
                             ok ? "note" : "error",
-                            ok ? "inserted" : "apnWriteFailed"));
+                            ok ? "inserted" : "apnWriteFailed",
+                            "detail", ok ? "" : lastApnError));
                 } else if ("cc".equals(it.optString("kind"))) {
                     fill.put(it.optString("key"), new JSONObject()
                             .put("t", it.optString("ccType", "s"))

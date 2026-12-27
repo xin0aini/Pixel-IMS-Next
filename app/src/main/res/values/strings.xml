@@ -215,6 +215,10 @@
     <string name="carrier_fill_idle">Carrier data complete for enabled switches</string>
     <string name="carrier_fill_low">Match not confirmed — no override will be written</string>
     <string name="carrier_fill_undo">Undo completion</string>
+    <string name="carrier_fill_failed">Completion failed — see log; APN can be added manually below</string>
+    <string name="carrier_fill_apn_copy">Copy APN parameters</string>
+    <string name="carrier_fill_apn_open">Open system APN settings</string>
+    <string name="carrier_fill_apn_copied">APN parameters copied — paste them into system APN settings</string>
     <string name="watch_channel">Carrier data observation</string>
     <string name="watch_title">Observing carrier data stability</string>
     <string name="watch_text">IMS registration is being watched; unstable overrides roll back automatically.</string>

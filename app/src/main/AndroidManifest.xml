@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Needed to show names and icons of the apps in the VPN exclusion list. -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Launcher-app visibility for VPN exclusion list names/icons.
+         QUERY_ALL_PACKAGES was removed: it is a Play Protect / policy
+         red flag and launcher visibility covers the listed apps. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Carrier-override observation keep-alive (phase 2+3): foreground
          service while observing, boot reschedule, call-state detection. -->

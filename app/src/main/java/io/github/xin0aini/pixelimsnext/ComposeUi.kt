@@ -1249,6 +1249,8 @@ object ComposeUi {
                         stringResource(R.string.carrier_fill_verified)
                     fillState == "rolledback" ->
                         stringResource(R.string.carrier_fill_rolledback)
+                    fillState == "failed" ->
+                        stringResource(R.string.carrier_fill_failed)
                     fillMissing > 0 ->
                         stringResource(R.string.carrier_fill_missing, fillMissing)
                     fill.optString("confidence") == "low" ->
@@ -1258,8 +1260,31 @@ object ComposeUi {
                 Spacer(Modifier.height(6.dp))
                 Text(fillText, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     color = if (fillState == "verified") p.trackOn else p.accent)
+                if (fillState == "failed") {
+                    val manual = fill.optJSONArray("manualApns")
+                    if (manual != null && manual.length() > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        SoftButton(p, stringResource(R.string.carrier_fill_apn_copy),
+                            null, Modifier.fillMaxWidth()) {
+                            val sb = StringBuilder()
+                            for (i in 0 until manual.length()) {
+                                val m = manual.optJSONObject(i) ?: continue
+                                sb.append("Name: ").append(m.optString("name"))
+                                    .append("\nAPN: ").append(m.optString("apn"))
+                                    .append("\nType: ").append(m.optString("type"))
+                                    .append("\nMCC: ").append(m.optString("mcc"))
+                                    .append("\nMNC: ").append(m.optString("mnc"))
+                                    .append("\n\n")
+                            }
+                            a.copyManualApn(sb.toString().trim())
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        SoftButton(p, stringResource(R.string.carrier_fill_apn_open),
+                            null, Modifier.fillMaxWidth()) { a.openApnSettings() }
+                    }
+                }
                 if (fillState == "observing" || fillState == "verified"
-                    || fillState == "rolledback") {
+                    || fillState == "rolledback" || fillState == "failed") {
                     Spacer(Modifier.height(8.dp))
                     SoftButton(p, stringResource(R.string.carrier_fill_undo), null,
                         Modifier.fillMaxWidth()) { a.undoCarrierFill(o.toString()) }
