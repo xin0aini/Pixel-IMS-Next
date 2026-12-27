@@ -200,7 +200,7 @@
     <string name="captive_latency_title">Server latency</string>
     <string name="captive_latency_testing">Testing…</string>
     <string name="carrier_profile">Carrier profile</string>
-    <string name="carrier_profile_hint">Built-in database of %1$d carriers (AOSP data). Display only for now; nothing is written.</string>
+    <string name="carrier_profile_hint">Built-in database of %1$d carriers (AOSP data). Missing data for enabled switches is completed automatically; unstable overrides roll back on their own.</string>
     <string name="carrier_match_mvno">MVNO rule matched</string>
     <string name="carrier_match_exact">Auto-matched</string>
     <string name="carrier_match_carrierid">Carrier ID matched</string>
@@ -208,4 +208,16 @@
     <string name="carrier_match_generic">No match — generic GSMA TS.32 fallback</string>
     <string name="carrier_generic_name">Generic profile (GSMA TS.32)</string>
     <string name="carrier_apn_line">Internet APN %1$s · IMS APN %2$s</string>
+    <string name="carrier_fill_missing">Missing %1$d item(s) — completing automatically</string>
+    <string name="carrier_fill_observing">Completed · observing stability (call test or 24 h)</string>
+    <string name="carrier_fill_verified">Completed · verified stable</string>
+    <string name="carrier_fill_rolledback">Override rolled back · missing-data fills kept</string>
+    <string name="carrier_fill_idle">Carrier data complete for enabled switches</string>
+    <string name="carrier_fill_low">Match not confirmed — no override will be written</string>
+    <string name="carrier_fill_undo">Undo completion</string>
+    <string name="watch_channel">Carrier data observation</string>
+    <string name="watch_title">Observing carrier data stability</string>
+    <string name="watch_text">IMS registration is being watched; unstable overrides roll back automatically.</string>
+    <string name="log_carrier_fill">Carrier data completion (%1$s): %2$s</string>
+    <string name="log_carrier_fill_apn_failed">APN write failed for %1$s — shell may lack APN permission on this build; add it manually in system APN settings if needed.</string>
 </resources>

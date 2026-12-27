@@ -1162,7 +1162,7 @@ object ComposeUi {
         }
     }
 
-    // ---- carrier profile (built-in database, display only) ----
+    // ---- carrier profile (built-in database, auto completion) ----
 
     @Composable
     private fun CarrierProfileCard(a: MainActivity, p: Pal, o: JSONObject) {
@@ -1234,6 +1234,36 @@ object ComposeUi {
                 Spacer(Modifier.height(6.dp))
                 Text(stringResource(R.string.carrier_profile_hint, dbSize),
                     fontSize = 12.sp, color = p.sub)
+                // Completion status (phase 2+3): missing / observing /
+                // verified / rolled back, plus manual undo.
+                val fill = remember(o.toString()) {
+                    try { JSONObject(a.carrierFillStateJson(o.toString())) }
+                    catch (e: Exception) { JSONObject() }
+                }
+                val fillState = fill.optString("state", "idle")
+                val fillMissing = fill.optInt("missing")
+                val fillText = when {
+                    fillState == "observing" ->
+                        stringResource(R.string.carrier_fill_observing)
+                    fillState == "verified" ->
+                        stringResource(R.string.carrier_fill_verified)
+                    fillState == "rolledback" ->
+                        stringResource(R.string.carrier_fill_rolledback)
+                    fillMissing > 0 ->
+                        stringResource(R.string.carrier_fill_missing, fillMissing)
+                    fill.optString("confidence") == "low" ->
+                        stringResource(R.string.carrier_fill_low)
+                    else -> stringResource(R.string.carrier_fill_idle)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(fillText, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    color = if (fillState == "verified") p.trackOn else p.accent)
+                if (fillState == "observing" || fillState == "verified"
+                    || fillState == "rolledback") {
+                    Spacer(Modifier.height(8.dp))
+                    SoftButton(p, stringResource(R.string.carrier_fill_undo), null,
+                        Modifier.fillMaxWidth()) { a.undoCarrierFill(o.toString()) }
+                }
             }
         }
     }

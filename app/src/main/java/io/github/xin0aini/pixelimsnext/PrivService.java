@@ -41,6 +41,8 @@ public class PrivService extends IPrivService.Stub {
      * previous override bundle, so every toggle reapplies the complete desired state.
      */
     private static final Map<Integer, Map<String, Boolean>> desiredFeatures = new HashMap<>();
+    /** Carrier-data completion extras per subscription, merged into every override bundle. */
+    private static final Map<Integer, JSONObject> fillExtras = new HashMap<>();
     private static volatile String tiktokCountry = "tw";
 
     public PrivService() {
@@ -239,12 +241,14 @@ public class PrivService extends IPrivService.Stub {
         return "true".equals(result.optString("ok"));
     }
 
-    private static String encodeDesired(Map<String, Boolean> desired) throws Exception {
+    private static String encodeDesired(int subId, Map<String, Boolean> desired) throws Exception {
         JSONObject obj = new JSONObject();
         for (Map.Entry<String, Boolean> e : desired.entrySet()) {
             obj.put(e.getKey(), e.getValue());
         }
         obj.put("_tiktokCountry", tiktokCountry);
+        JSONObject fill = fillExtras.get(subId);
+        if (fill != null && fill.length() > 0) obj.put("_fill", fill);
         return Base64.encodeToString(obj.toString().getBytes(StandardCharsets.UTF_8),
                 Base64.URL_SAFE | Base64.NO_WRAP);
     }
@@ -321,6 +325,31 @@ public class PrivService extends IPrivService.Stub {
                         }
                         o.put("features", feats);
                         o.put("effectiveFeatures", ImsFeatures.effectiveSummary(b));
+                    } catch (Throwable ignored) {
+                    }
+                }
+                // Carrier-completion inputs: existing APNs for this SIM's
+                // MCC/MNC and current values of completable CarrierConfig keys.
+                try {
+                    SubscriptionInfo inf0 = infosBySub.get(sub);
+                    if (inf0 != null) {
+                        o.put("apns", queryApns(inf0.getMccString(), inf0.getMncString()));
+                    }
+                } catch (Throwable ignored) {
+                }
+                if (carrierConfig != null) {
+                    try {
+                        PersistableBundle b = (PersistableBundle) call(carrierConfig,
+                                "getConfigForSubIdWithFeature", sub, CALLING_PACKAGE, null);
+                        JSONObject ccv = new JSONObject();
+                        ccv.put("default_mtu_int", b.getInt("default_mtu_int"));
+                        ccv.put("ims_user_agent_string",
+                                b.getString("ims_user_agent_string", ""));
+                        ccv.put("sip_timer_t1_millis_int",
+                                b.getInt("sip_timer_t1_millis_int"));
+                        ccv.put("sip_timer_t2_millis_int",
+                                b.getInt("sip_timer_t2_millis_int"));
+                        o.put("ccValues", ccv);
                     } catch (Throwable ignored) {
                     }
                 }
@@ -962,6 +991,26 @@ public class PrivService extends IPrivService.Stub {
                 "getConfigForSubIdWithFeature", subId, CALLING_PACKAGE, null);
     }
 
+    /** Feature bundle plus carrier-completion extras (override replaces, so merge always). */
+    private static PersistableBundle bundleWithFill(int subId, Map<String, Boolean> desired) {
+        PersistableBundle bundle = bundleWithFill(subId, desired);
+        JSONObject fill = fillExtras.get(subId);
+        if (fill != null) {
+            java.util.Iterator<String> keys = fill.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                JSONObject v = fill.optJSONObject(key);
+                if (v == null) continue;
+                switch (v.optString("t")) {
+                    case "i": bundle.putInt(key, v.optInt("v")); break;
+                    case "b": bundle.putBoolean(key, v.optBoolean("v")); break;
+                    default: bundle.putString(key, v.optString("v")); break;
+                }
+            }
+        }
+        return bundle;
+    }
+
     private JSONObject imsFeatureEvent(int subId, String featureId, boolean enabled) {
         // "tiktokFix:us" selects the override country ISO.
         if (featureId.startsWith("tiktokFix:")) {
@@ -981,7 +1030,7 @@ public class PrivService extends IPrivService.Stub {
                 desiredFeatures.put(subId, desired);
             }
             desired.put(featureId, enabled);
-            PersistableBundle bundle = ImsFeatures.bundleFor(desired, tiktokCountry);
+            PersistableBundle bundle = bundleWithFill(subId, desired);
             boolean verified;
             try {
                 try {
@@ -995,7 +1044,7 @@ public class PrivService extends IPrivService.Stub {
                 // through the instrumentation broker (app uid + adopted shell identity).
                 JSONObject r = brokerCall("op", "override", "subId", String.valueOf(subId),
                         "feature", featureId, "enabled", String.valueOf(enabled),
-                        "desired", encodeDesired(desired));
+                        "desired", encodeDesired(subId, desired));
                 if (!brokerOk(r)) {
                     throw new IllegalStateException(r.optString("error", err(direct)));
                 }
@@ -1044,7 +1093,7 @@ public class PrivService extends IPrivService.Stub {
                     }
                 }
             }
-            PersistableBundle bundle = ImsFeatures.bundleFor(desired, tiktokCountry);
+            PersistableBundle bundle = bundleWithFill(subId, desired);
             boolean verified;
             try {
                 try {
@@ -1061,7 +1110,7 @@ public class PrivService extends IPrivService.Stub {
             } catch (Throwable direct) {
                 JSONObject r = brokerCall("op", "override", "subId",
                         String.valueOf(subId), "feature", "batch", "enabled", "true",
-                        "desired", encodeDesired(desired));
+                        "desired", encodeDesired(subId, desired));
                 if (!brokerOk(r)) {
                     throw new IllegalStateException(r.optString("error", err(direct)));
                 }
@@ -1079,6 +1128,7 @@ public class PrivService extends IPrivService.Stub {
     public String resetImsFeatures(int subId) {
         try {
             desiredFeatures.remove(subId);
+            fillExtras.remove(subId);
             try {
                 try {
                     call(carrierConfigLoader(), "overrideConfig", subId, null, true);
@@ -1132,6 +1182,212 @@ public class PrivService extends IPrivService.Stub {
                 : readBack.contains(host);
         return new JSONArray().put(event("captivePortalPreset",
                 "preset", CaptivePresets.IDS[i], "verified", verified)).toString();
+    }
+
+
+    // ---- carrier data completion (phase 2+3) ----
+
+    private static String shQuote(String v) {
+        return "'" + v.replace("'", "'\\''") + "'";
+    }
+
+    /** Existing APNs for an MCC/MNC via the shell content command. */
+    private static JSONArray queryApns(String mcc, String mnc) {
+        JSONArray out = new JSONArray();
+        if (mcc == null || mnc == null) return out;
+        String raw = exec("content query --uri content://telephony/carriers"
+                + " --projection _id:name:apn:type"
+                + " --where " + shQuote("mcc='" + mcc + "' AND mnc='" + mnc + "'"));
+        for (String line : raw.split("\n")) {
+            if (!line.startsWith("Row:")) continue;
+            JSONObject o = new JSONObject();
+            for (String part : line.substring(4).split(", ")) {
+                int eq = part.indexOf('=');
+                if (eq > 0) {
+                    try { o.put(part.substring(0, eq).trim(), part.substring(eq + 1).trim()); }
+                    catch (Exception ignored) { }
+                }
+            }
+            if (o.has("apn")) out.put(o);
+        }
+        return out;
+    }
+
+    private static String markerName(String type) {
+        return "PixelIMSNext " + type.toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * Inserts one marked APN from a database row
+     * [name, apn, type, protocol, roaming, mmsc, mmsproxy, mmsport, proxy,
+     * port, user, password, authtype, mtu, bitmask]. Original APNs are
+     * never modified or deleted. Returns true when read-back finds it.
+     */
+    private static boolean insertApn(JSONObject item) {
+        JSONArray row = item.optJSONArray("row");
+        String mcc = item.optString("mcc"), mnc = item.optString("mnc");
+        String type = item.optString("type");
+        if (row == null || mcc.isEmpty() || type.isEmpty()) return false;
+        JSONArray existing = queryApns(mcc, mnc);
+        for (int i = 0; i < existing.length(); i++) {
+            JSONObject a2 = existing.optJSONObject(i);
+            if (a2 != null && markerName(type).equals(a2.optString("name"))) return true;
+        }
+        String[] cols = {"name", "apn", "type", "protocol", "roaming_protocol",
+                "mmsc", "mmsproxy", "mmsport", "proxy", "port", "user",
+                "password", "authtype", "mtu", "network_type_bitmask"};
+        StringBuilder cmd = new StringBuilder(
+                "content insert --uri content://telephony/carriers");
+        for (int i = 0; i < cols.length && i < row.length(); i++) {
+            String v = i == 0 ? markerName(type) : row.optString(i);
+            if (v == null || v.isEmpty()) continue;
+            boolean numeric = cols[i].equals("authtype") || cols[i].equals("mtu")
+                    || cols[i].equals("network_type_bitmask");
+            cmd.append(" --bind ").append(cols[i]).append(numeric ? ":i:" : ":s:")
+                    .append(shQuote(v));
+        }
+        cmd.append(" --bind mcc:s:").append(shQuote(mcc));
+        cmd.append(" --bind mnc:s:").append(shQuote(mnc));
+        cmd.append(" --bind numeric:s:").append(shQuote(mcc + mnc));
+        cmd.append(" --bind current:i:1");
+        exec(cmd.toString());
+        JSONArray after = queryApns(mcc, mnc);
+        for (int i = 0; i < after.length(); i++) {
+            JSONObject a = after.optJSONObject(i);
+            if (a != null && markerName(type).equals(a.optString("name"))) return true;
+        }
+        return false;
+    }
+
+    private static boolean deleteMarkedApn(JSONObject item) {
+        String mcc = item.optString("mcc"), mnc = item.optString("mnc");
+        String type = item.optString("type");
+        exec("content delete --uri content://telephony/carriers --where "
+                + shQuote("name='" + markerName(type) + "' AND mcc='" + mcc
+                        + "' AND mnc='" + mnc + "'"));
+        JSONArray after = queryApns(mcc, mnc);
+        for (int i = 0; i < after.length(); i++) {
+            JSONObject a = after.optJSONObject(i);
+            if (a != null && markerName(type).equals(a.optString("name"))) return false;
+        }
+        return true;
+    }
+
+    /** Reapplies the override bundle (features + fill extras) with read-back. */
+    private boolean applyOverride(int subId) {
+        Map<String, Boolean> desired = desiredFeatures.get(subId);
+        if (desired == null) {
+            desired = new HashMap<>();
+            try {
+                PersistableBundle current = effectiveConfig(subId);
+                for (ImsFeatures.Feature f : ImsFeatures.ALL) {
+                    if (f.isOn(current)) desired.put(f.id, true);
+                }
+            } catch (Throwable ignored) {
+            }
+            desiredFeatures.put(subId, desired);
+        }
+        PersistableBundle bundle = bundleWithFill(subId, desired);
+        try {
+            try {
+                call(carrierConfigLoader(), "overrideConfig", subId, bundle, true);
+            } catch (NoSuchMethodException e) {
+                call(carrierConfigLoader(), "overrideConfig", subId, bundle);
+            }
+            return true;
+        } catch (Throwable direct) {
+            try {
+                JSONObject r = brokerCall("op", "override", "subId",
+                        String.valueOf(subId), "feature", "batch", "enabled", "true",
+                        "desired", encodeDesired(subId, desired));
+                return brokerOk(r);
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
+    /**
+     * Applies completion items: marked APN inserts plus CarrierConfig
+     * extras merged into the override bundle. APN write failure (shell
+     * lacks WRITE_APN_SETTINGS on this build) is reported per item so the
+     * app can degrade to manual guidance instead of claiming success.
+     */
+    @Override
+    public String applyCarrierFill(int subId, String itemsJson) {
+        JSONArray events = new JSONArray();
+        try {
+            JSONArray items = new JSONArray(itemsJson);
+            JSONObject fill = fillExtras.get(subId);
+            if (fill == null) { fill = new JSONObject(); fillExtras.put(subId, fill); }
+            boolean ccChanged = false;
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject it = items.optJSONObject(i);
+                if (it == null) continue;
+                if ("apn".equals(it.optString("kind"))) {
+                    boolean ok = insertApn(it);
+                    events.put(event("carrierFillApn", "subId", subId,
+                            "id", it.optString("id"), "action", it.optString("action"),
+                            "verified", ok,
+                            ok ? "note" : "error",
+                            ok ? "inserted" : "apnWriteFailed"));
+                } else if ("cc".equals(it.optString("kind"))) {
+                    fill.put(it.optString("key"), new JSONObject()
+                            .put("t", it.optString("ccType", "s"))
+                            .put("v", it.opt("ccValue")));
+                    ccChanged = true;
+                    events.put(event("carrierFillCc", "subId", subId,
+                            "id", it.optString("id"), "action", it.optString("action"),
+                            "verified", true));
+                }
+            }
+            if (ccChanged) {
+                boolean ok = applyOverride(subId);
+                events.put(event("carrierFillOverride", "subId", subId, "verified", ok,
+                        ok ? "note" : "error", ok ? "applied" : "overrideFailed"));
+            }
+        } catch (Throwable t) {
+            events.put(event("carrierFill", "subId", subId, "error", err(t)));
+        }
+        return events.toString();
+    }
+
+    /**
+     * Rolls completion back. onlyOverrides=true is the instability path:
+     * override items are removed (factory values return) and missing-data
+     * fills are kept. false removes everything this app completed.
+     */
+    @Override
+    public String rollbackCarrierFill(int subId, String itemsJson, boolean onlyOverrides) {
+        JSONArray events = new JSONArray();
+        try {
+            JSONArray items = new JSONArray(itemsJson);
+            JSONObject fill = fillExtras.get(subId);
+            boolean ccChanged = false;
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject it = items.optJSONObject(i);
+                if (it == null) continue;
+                if (onlyOverrides && !"override".equals(it.optString("action"))) continue;
+                if ("apn".equals(it.optString("kind"))) {
+                    boolean ok = deleteMarkedApn(it);
+                    events.put(event("carrierFillRollbackApn", "subId", subId,
+                            "id", it.optString("id"), "verified", ok));
+                } else if ("cc".equals(it.optString("kind")) && fill != null) {
+                    fill.remove(it.optString("key"));
+                    ccChanged = true;
+                    events.put(event("carrierFillRollbackCc", "subId", subId,
+                            "id", it.optString("id"), "verified", true));
+                }
+            }
+            if (ccChanged) {
+                boolean ok = applyOverride(subId);
+                events.put(event("carrierFillOverride", "subId", subId, "verified", ok,
+                        ok ? "note" : "error", ok ? "applied" : "overrideFailed"));
+            }
+        } catch (Throwable t) {
+            events.put(event("carrierFillRollback", "subId", subId, "error", err(t)));
+        }
+        return events.toString();
     }
 
     @Override

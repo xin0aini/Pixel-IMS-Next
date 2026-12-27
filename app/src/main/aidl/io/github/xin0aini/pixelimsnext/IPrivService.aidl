@@ -19,4 +19,6 @@ interface IPrivService {
     String setNetworkBlock(int subId, boolean enabled) = 13;
     String setImsFeatures(int subId, String featuresJson) = 14;
     String setCaptivePortalPreset(String presetId) = 15;
+    String applyCarrierFill(int subId, String itemsJson) = 16;
+    String rollbackCarrierFill(int subId, String itemsJson, boolean onlyOverrides) = 17;
 }

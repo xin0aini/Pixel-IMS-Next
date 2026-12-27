@@ -306,6 +306,7 @@ public class BrokerInstrumentation extends Instrumentation {
             case "override": {
                 Map<String, Boolean> desired = decodeDesired(args.getString("desired", ""));
                 PersistableBundle bundle = ImsFeatures.bundleFor(desired, decodeCountry(args.getString("desired", "")));
+                applyFillExtras(bundle, args.getString("desired", ""));
                 overrideConfig(context, subId, bundle);
                 String featureId = args.getString("feature", "");
                 ImsFeatures.Feature feature = ImsFeatures.byId(featureId);
@@ -585,6 +586,29 @@ public class BrokerInstrumentation extends Instrumentation {
                 String.valueOf((Boolean) call(mm, "isVoWiFiSettingEnabled")));
         result.putString("wfcRoamingEnabled",
                 String.valueOf((Boolean) call(mm, "isVoWiFiRoamingSettingEnabled")));
+    }
+
+
+    /** Carrier-completion extras encoded alongside the desired features. */
+    private static void applyFillExtras(PersistableBundle bundle, String encoded) {
+        try {
+            String json = new String(Base64.decode(encoded, Base64.URL_SAFE),
+                    StandardCharsets.UTF_8);
+            JSONObject fill = new JSONObject(json).optJSONObject("_fill");
+            if (fill == null) return;
+            java.util.Iterator<String> keys = fill.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                JSONObject v = fill.optJSONObject(key);
+                if (v == null) continue;
+                switch (v.optString("t")) {
+                    case "i": bundle.putInt(key, v.optInt("v")); break;
+                    case "b": bundle.putBoolean(key, v.optBoolean("v")); break;
+                    default: bundle.putString(key, v.optString("v")); break;
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private static String decodeCountry(String encoded) {
