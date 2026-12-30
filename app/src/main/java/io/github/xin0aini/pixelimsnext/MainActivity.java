@@ -166,6 +166,9 @@ public class MainActivity extends ComponentActivity {
         Shizuku.addRequestPermissionResultListener(permissionResult);
         Shizuku.addBinderReceivedListenerSticky(binderReceived);
         if (prefs().getBoolean("autoUpdate", true)) checkForUpdate(false);
+        String fillLog = CarrierFill.drainLog(this);
+        if (!fillLog.isEmpty()) appendLog(fillLog);
+        CarrierWatchService.startIfNeeded(this);
     }
 
     @Override
@@ -412,6 +415,27 @@ public class MainActivity extends ComponentActivity {
                         List<String> names = new ArrayList<>();
                         for (int j = 0; j < subs.length(); j++) names.add(simName(subs.optInt(j)));
                         line = getString(R.string.log_kick, String.join(", ", names));
+                    }
+                    break;
+                }
+                case "carrierFillApn":
+                case "carrierFillCc":
+                case "carrierFillOverride":
+                case "carrierFillRollbackApn":
+                case "carrierFillRollbackCc":
+                case "carrierFill":
+                case "carrierFillRollback": {
+                    String sim = simName(e.optInt("subId"));
+                    if ("apnWriteFailed".equals(error)) {
+                        String detail = e.optString("detail");
+                        line = getString(R.string.log_carrier_fill_apn_failed, sim)
+                                + (detail.isEmpty() ? "" : " [" + detail + "]");
+                    } else if (error != null) {
+                        line = getString(R.string.log_carrier_fill, sim, error);
+                    } else {
+                        line = getString(R.string.log_carrier_fill, sim,
+                                op + " " + e.optString("id") + " "
+                                        + e.optString("action"));
                     }
                     break;
                 }
@@ -1112,7 +1136,7 @@ public class MainActivity extends ComponentActivity {
             case "ussdIms": return "USSD";
             case "nrSa": return "5G SA";
             case "nrSignalBars": return "NR Bars";
-            case "ltePlus": return "LTE+";
+            case "ltePlus": return "4G";
             case "apnEdit": return "APN";
             case "tiktokFix": return "TikTok";
             default: return id;
@@ -1528,6 +1552,7 @@ public class MainActivity extends ComponentActivity {
         if (selectedTab > simCount + 1) selectedTab = 0;
         ComposeUi.setStatus(uiState, s.toString());
         ComposeUi.setMessage(uiState, null);
+        maybeAutoCarrierFill(s);
         if (autoApplyPending && !autoAppliedThisSession) {
             autoApplyPending = false;
             autoAppliedThisSession = true;
@@ -2828,6 +2853,241 @@ public class MainActivity extends ComponentActivity {
         for (int i = 0; i < ImsFeatures.ALL.size(); i++) out[i] = ImsFeatures.ALL.get(i).id;
         return out;
     }
+    // ---- carrier data completion (phase 2+3) ----
+
+    private final java.util.Set<String> carrierFillInFlight =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private boolean carrierFillReapplied;
+
+    /** Fill status for the profile card: stored state + current plan. */
+    public String carrierFillStateJson(String subJson) {
+        try {
+            JSONObject sub = new JSONObject(subJson);
+            JSONObject plan = CarrierFill.plan(this, sub);
+            JSONObject state = CarrierFill.load(this, CarrierFill.simKey(sub));
+            JSONObject out = new JSONObject();
+            out.put("state", state.optString("state", CarrierFill.STATE_IDLE));
+            out.put("missing", plan.optInt("missing"));
+            out.put("overrides", plan.optInt("overrides"));
+            out.put("confidence", plan.optString("confidence"));
+            out.put("pendingRollback", state.optBoolean("pendingRollback"));
+            JSONArray manual = new JSONArray();
+            JSONArray planItems = plan.optJSONArray("items");
+            for (int i = 0; planItems != null && i < planItems.length(); i++) {
+                JSONObject it = planItems.optJSONObject(i);
+                if (it == null || !"apn".equals(it.optString("kind"))) continue;
+                JSONArray row = it.optJSONArray("row");
+                JSONObject m = new JSONObject();
+                m.put("name", "PixelIMSNext " + it.optString("type")
+                        .toUpperCase(java.util.Locale.ROOT));
+                m.put("apn", row == null ? "" : row.optString(1));
+                m.put("type", it.optString("type"));
+                m.put("mcc", it.optString("mcc"));
+                m.put("mnc", it.optString("mnc"));
+                manual.put(m);
+            }
+            out.put("manualApns", manual);
+            return out.toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    public void undoCarrierFill(String subJson) {
+        try {
+            JSONObject sub = new JSONObject(subJson);
+            int subId = sub.optInt("subId");
+            String key = CarrierFill.simKey(sub);
+            JSONObject state = CarrierFill.load(this, key);
+            JSONArray items = state.optJSONArray("items");
+            if (items == null || items.length() == 0) return;
+            run(svc -> svc.rollbackCarrierFill(subId, items.toString(), false));
+            state.put("state", CarrierFill.STATE_IDLE);
+            state.put("items", new JSONArray());
+            state.put("pendingRollback", false);
+            CarrierFill.save(this, key, state);
+            CarrierFill.log(this, "carrier completion undone by user "
+                    + sub.optString("name"));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Automatic completion against the enabled switches. Runs once per
+     * plan; observing/verified/rolled-back plans are not re-applied
+     * (verified fills are re-applied once after reboot because overrides
+     * are session-only). Low-confidence matches never override (plan
+     * already enforces that); generic matches produce no items.
+     */
+    private void maybeAutoCarrierFill(JSONObject status) {
+        JSONArray subs = status.optJSONArray("subs");
+        if (subs == null || service == null) return;
+        for (int i = 0; i < subs.length(); i++) {
+            JSONObject sub = subs.optJSONObject(i);
+            if (sub == null) continue;
+            final int subId = sub.optInt("subId");
+            final String key = CarrierFill.simKey(sub);
+            executor.execute(() -> {
+                try {
+                    JSONObject plan = CarrierFill.plan(this, sub);
+                    JSONArray items = plan.optJSONArray("items");
+                    JSONObject state = CarrierFill.load(this, key);
+                    String st = state.optString("state", CarrierFill.STATE_IDLE);
+
+                    if (state.optBoolean("pendingRollback")) {
+                        CarrierWatchService.startIfNeeded(this);
+                        return;
+                    }
+                    // Re-apply verified/observing completion once per boot:
+                    // CarrierConfig overrides do not survive reboot.
+                    if ((CarrierFill.STATE_VERIFIED.equals(st)
+                            || CarrierFill.STATE_OBSERVING.equals(st))
+                            && state.optInt("appliedBoot", -2) != bootCount()
+                            && bootCount() >= 0) {
+                        JSONArray saved = state.optJSONArray("items");
+                        if (saved != null && saved.length() > 0
+                                && carrierFillInFlight.add(key)) {
+                            try {
+                                service.applyCarrierFill(subId, saved.toString());
+                                state.put("appliedBoot", bootCount());
+                                CarrierFill.save(this, key, state);
+                                CarrierFill.log(this,
+                                        "carrier completion re-applied after reboot "
+                                                + sub.optString("name"));
+                            } finally {
+                                carrierFillInFlight.remove(key);
+                            }
+                        }
+                        return;
+                    }
+                    if (items == null || items.length() == 0) return;
+                    if (CarrierFill.STATE_FAILED.equals(st)
+                            && plan.optString("hash").equals(state.optString("hash"))
+                            && state.optInt("failedVersion", -1) == appVersionCode()) {
+                        return;
+                    }
+                    if (CarrierFill.STATE_OBSERVING.equals(st)
+                            || CarrierFill.STATE_VERIFIED.equals(st)
+                            || CarrierFill.STATE_ROLLEDBACK.equals(st)) {
+                        // Same SIM already handled; a rolled-back override
+                        // must not be retried automatically.
+                        if (plan.optString("hash").equals(state.optString("hash"))) {
+                            return;
+                        }
+                        if (!CarrierFill.STATE_ROLLEDBACK.equals(st)) return;
+                        // New plan after rollback: fills only.
+                        JSONArray fills = new JSONArray();
+                        for (int j = 0; j < items.length(); j++) {
+                            JSONObject it = items.optJSONObject(j);
+                            if (it != null && "fill".equals(it.optString("action"))) {
+                                fills.put(it);
+                            }
+                        }
+                        items = fills;
+                        if (items.length() == 0) return;
+                    }
+                    if (!carrierFillInFlight.add(key)) return;
+                    try {
+                        boolean hasOverride = false;
+                        for (int j = 0; j < items.length(); j++) {
+                            if ("override".equals(items.optJSONObject(j)
+                                    .optString("action"))) hasOverride = true;
+                        }
+                        String raw = service.applyCarrierFill(subId, items.toString());
+                        JSONArray evts = new JSONArray(raw);
+                        appendLog(formatEvents(evts));
+                        boolean failed = false;
+                        for (int j = 0; j < evts.length(); j++) {
+                            JSONObject e = evts.optJSONObject(j);
+                            if (e != null && e.has("error")) failed = true;
+                        }
+                        JSONObject next = new JSONObject();
+                        next.put("state", failed ? CarrierFill.STATE_FAILED
+                                : hasOverride ? CarrierFill.STATE_OBSERVING
+                                : CarrierFill.STATE_VERIFIED);
+                        next.put("failedVersion", appVersionCode());
+                        next.put("hash", plan.optString("hash"));
+                        next.put("items", items);
+                        next.put("subId", subId);
+                        next.put("simName", sub.optString("name"));
+                        next.put("appliedAt", System.currentTimeMillis());
+                        next.put("appliedBoot", bootCount());
+                        next.put("bootCount", bootCount());
+                        next.put("samples", 0);
+                        next.put("regSamples", 0);
+                        next.put("drops", 0);
+                        next.put("shortCalls", 0);
+                        CarrierFill.save(this, key, next);
+                        CarrierFill.log(this, "carrier completion applied ("
+                                + items.length() + " items, override=" + hasOverride
+                                + ") " + sub.optString("name"));
+                        if (hasOverride && !failed) {
+                            main.post(() -> {
+                                requestWatchPermissions();
+                                CarrierWatchService.startIfNeeded(this);
+                            });
+                        }
+                        main.post(() -> { lastStatus = null; refresh(); });
+                    } finally {
+                        carrierFillInFlight.remove(key);
+                    }
+                } catch (Exception e) {
+                    CarrierFill.log(this, "carrier completion failed: " + e);
+                }
+            });
+        }
+    }
+
+    private int appVersionCode() {
+        try {
+            return (int) getPackageManager()
+                    .getPackageInfo(getPackageName(), 0).getLongVersionCode();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** Manual APN fallback: copy parameters for system APN settings. */
+    public void copyManualApn(String text) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("APN", text));
+        }
+        appendLog(getString(R.string.carrier_fill_apn_copied));
+        refresh();
+    }
+
+    public void openApnSettings() {
+        try {
+            startActivity(new android.content.Intent(
+                    android.provider.Settings.ACTION_APN_SETTINGS));
+        } catch (Exception e) {
+            try {
+                startActivity(new android.content.Intent(
+                        android.provider.Settings.ACTION_WIRELESS_SETTINGS));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /** Notification + call-state permissions for observation; degrade if denied. */
+    private void requestWatchPermissions() {
+        java.util.List<String> need = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+                android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            need.add(android.Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)
+                != PackageManager.PERMISSION_GRANTED) {
+            need.add(android.Manifest.permission.READ_PHONE_STATE);
+        }
+        if (!need.isEmpty()) {
+            requestPermissions(need.toArray(new String[0]), 7103);
+        }
+    }
+
     public String[] problemsFor(String statusJson) {
         try {
             JSONObject s = new JSONObject(statusJson);

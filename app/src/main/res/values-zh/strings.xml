@@ -124,7 +124,7 @@
     <string name="feat_ussdIms">USSD over IMS（USSD 代码走 IMS）</string>
     <string name="feat_nrSa">5G NSA/SA（5G 组网方式）</string>
     <string name="feat_nrSignalBars">5G 信号格</string>
-    <string name="feat_ltePlus">LTE+ 图标</string>
+    <string name="feat_ltePlus">4G 图标</string>
     <string name="feat_apnEdit">允许编辑 APN</string>
     <string name="feat_tiktokFix">修复 TikTok 无网络</string>
     <string name="feat_tiktokFix_hint">将 app 读取的 SIM 国家码覆盖为台湾（tw），仅大陆 SIM 需要；不改变基带 MCC/MNC</string>
@@ -159,7 +159,7 @@
     <string name="feat_ussdIms_hint">查余额、*#06# 等 USSD 代码走 IMS，不依赖 2G/3G 电路交换</string>
     <string name="feat_nrSa_hint">允许 5G 非独立组网（NSA）和独立组网（SA）</string>
     <string name="feat_nrSignalBars_hint">状态栏显示 5G NR 信号格</string>
-    <string name="feat_ltePlus_hint">4G 时状态栏显示 LTE+ 图标</string>
+    <string name="feat_ltePlus_hint">LTE 时状态栏显示 4G 图标</string>
     <string name="feat_apnEdit_hint">允许手动新增和修改 APN 接入点</string>
     <string name="enable_selected">启用已选</string>
     <string name="factory_reset">恢复原厂设置</string>
@@ -197,7 +197,7 @@
     <string name="captive_latency_title">验证服务器延迟</string>
     <string name="captive_latency_testing">测速中…</string>
     <string name="carrier_profile">运营商档案</string>
-    <string name="carrier_profile_hint">内置 %1$d 家运营商数据库（AOSP 数据）。目前仅展示，不写入任何设置。</string>
+    <string name="carrier_profile_hint">内置 %1$d 家运营商数据库（AOSP 数据）。已开启开关缺失的数据自动补全；不稳定的覆盖会自动回退。</string>
     <string name="carrier_match_mvno">MVNO 规则命中</string>
     <string name="carrier_match_exact">自动匹配</string>
     <string name="carrier_match_carrierid">运营商 ID 命中</string>
@@ -205,4 +205,20 @@
     <string name="carrier_match_generic">未匹配 — 使用 GSMA TS.32 通用兜底</string>
     <string name="carrier_generic_name">通用档案（GSMA TS.32）</string>
     <string name="carrier_apn_line">上网 APN %1$s · IMS APN %2$s</string>
+    <string name="carrier_fill_missing">缺失 %1$d 项 · 正在自动补全</string>
+    <string name="carrier_fill_observing">已补全 · 观察稳定性中（拨号测试或 24 小时）</string>
+    <string name="carrier_fill_verified">已补全 · 已验证稳定</string>
+    <string name="carrier_fill_rolledback">覆盖已回退 · 缺失补全保留</string>
+    <string name="carrier_fill_idle">已开启开关的运营商数据完整</string>
+    <string name="carrier_fill_low">匹配未确认 · 不会写入覆盖</string>
+    <string name="carrier_fill_undo">撤销补全</string>
+    <string name="carrier_fill_failed">补全失败 · 见日志；APN 可在下方手动添加</string>
+    <string name="carrier_fill_apn_copy">复制 APN 参数</string>
+    <string name="carrier_fill_apn_open">打开系统 APN 设置</string>
+    <string name="carrier_fill_apn_copied">APN 参数已复制 · 到系统 APN 设置中粘贴添加</string>
+    <string name="watch_channel">运营商数据观察</string>
+    <string name="watch_title">正在观察运营商数据稳定性</string>
+    <string name="watch_text">后台检测 IMS 注册状态，不稳定的覆盖会自动回退。</string>
+    <string name="log_carrier_fill">运营商数据补全（%1$s）：%2$s</string>
+    <string name="log_carrier_fill_apn_failed">%1$s 的 APN 写入失败——此系统版本 shell 可能无 APN 写入权限；如需请在系统 APN 设置中手动添加。</string>
 </resources>

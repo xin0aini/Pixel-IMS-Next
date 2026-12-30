@@ -127,7 +127,7 @@
     <string name="feat_ussdIms">USSD over IMS (USSD codes over IMS)</string>
     <string name="feat_nrSa">5G NSA/SA (5G networking modes)</string>
     <string name="feat_nrSignalBars">5G signal bars</string>
-    <string name="feat_ltePlus">LTE+ icon</string>
+    <string name="feat_ltePlus">4G icon</string>
     <string name="feat_apnEdit">Allow editing APNs</string>
     <string name="feat_tiktokFix">TikTok network fix</string>
     <string name="feat_tiktokFix_hint">Overrides the SIM country ISO apps read to Taiwan (tw); for mainland-China SIMs. Does not change modem MCC/MNC.</string>
@@ -162,7 +162,7 @@
     <string name="feat_ussdIms_hint">Balance checks, *#06# and other USSD codes over IMS, no 2G/3G circuit switching</string>
     <string name="feat_nrSa_hint">Allow 5G non-standalone (NSA) and standalone (SA)</string>
     <string name="feat_nrSignalBars_hint">Show 5G NR signal bars in the status bar</string>
-    <string name="feat_ltePlus_hint">Show the LTE+ icon on 4G in the status bar</string>
+    <string name="feat_ltePlus_hint">Show the 4G icon for LTE in the status bar</string>
     <string name="feat_apnEdit_hint">Allow adding and editing APN access points manually</string>
     <string name="enable_selected">Enable selected</string>
     <string name="factory_reset">Restore factory settings</string>
@@ -200,7 +200,7 @@
     <string name="captive_latency_title">Server latency</string>
     <string name="captive_latency_testing">Testing…</string>
     <string name="carrier_profile">Carrier profile</string>
-    <string name="carrier_profile_hint">Built-in database of %1$d carriers (AOSP data). Display only for now; nothing is written.</string>
+    <string name="carrier_profile_hint">Built-in database of %1$d carriers (AOSP data). Missing data for enabled switches is completed automatically; unstable overrides roll back on their own.</string>
     <string name="carrier_match_mvno">MVNO rule matched</string>
     <string name="carrier_match_exact">Auto-matched</string>
     <string name="carrier_match_carrierid">Carrier ID matched</string>
@@ -208,4 +208,20 @@
     <string name="carrier_match_generic">No match — generic GSMA TS.32 fallback</string>
     <string name="carrier_generic_name">Generic profile (GSMA TS.32)</string>
     <string name="carrier_apn_line">Internet APN %1$s · IMS APN %2$s</string>
+    <string name="carrier_fill_missing">Missing %1$d item(s) — completing automatically</string>
+    <string name="carrier_fill_observing">Completed · observing stability (call test or 24 h)</string>
+    <string name="carrier_fill_verified">Completed · verified stable</string>
+    <string name="carrier_fill_rolledback">Override rolled back · missing-data fills kept</string>
+    <string name="carrier_fill_idle">Carrier data complete for enabled switches</string>
+    <string name="carrier_fill_low">Match not confirmed — no override will be written</string>
+    <string name="carrier_fill_undo">Undo completion</string>
+    <string name="carrier_fill_failed">Completion failed — see log; APN can be added manually below</string>
+    <string name="carrier_fill_apn_copy">Copy APN parameters</string>
+    <string name="carrier_fill_apn_open">Open system APN settings</string>
+    <string name="carrier_fill_apn_copied">APN parameters copied — paste them into system APN settings</string>
+    <string name="watch_channel">Carrier data observation</string>
+    <string name="watch_title">Observing carrier data stability</string>
+    <string name="watch_text">IMS registration is being watched; unstable overrides roll back automatically.</string>
+    <string name="log_carrier_fill">Carrier data completion (%1$s): %2$s</string>
+    <string name="log_carrier_fill_apn_failed">APN write failed for %1$s — shell may lack APN permission on this build; add it manually in system APN settings if needed.</string>
 </resources>
