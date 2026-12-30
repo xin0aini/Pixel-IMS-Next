@@ -1136,7 +1136,7 @@ public class MainActivity extends ComponentActivity {
             case "ussdIms": return "USSD";
             case "nrSa": return "5G SA";
             case "nrSignalBars": return "NR Bars";
-            case "ltePlus": return "LTE+";
+            case "ltePlus": return "4G";
             case "apnEdit": return "APN";
             case "tiktokFix": return "TikTok";
             default: return id;

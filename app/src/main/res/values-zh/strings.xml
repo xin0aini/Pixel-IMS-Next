@@ -124,7 +124,7 @@
     <string name="feat_ussdIms">USSD over IMS（USSD 代码走 IMS）</string>
     <string name="feat_nrSa">5G NSA/SA（5G 组网方式）</string>
     <string name="feat_nrSignalBars">5G 信号格</string>
-    <string name="feat_ltePlus">LTE+ 图标</string>
+    <string name="feat_ltePlus">4G 图标</string>
     <string name="feat_apnEdit">允许编辑 APN</string>
     <string name="feat_tiktokFix">修复 TikTok 无网络</string>
     <string name="feat_tiktokFix_hint">将 app 读取的 SIM 国家码覆盖为台湾（tw），仅大陆 SIM 需要；不改变基带 MCC/MNC</string>
@@ -159,7 +159,7 @@
     <string name="feat_ussdIms_hint">查余额、*#06# 等 USSD 代码走 IMS，不依赖 2G/3G 电路交换</string>
     <string name="feat_nrSa_hint">允许 5G 非独立组网（NSA）和独立组网（SA）</string>
     <string name="feat_nrSignalBars_hint">状态栏显示 5G NR 信号格</string>
-    <string name="feat_ltePlus_hint">4G 时状态栏显示 LTE+ 图标</string>
+    <string name="feat_ltePlus_hint">LTE 时状态栏显示 4G 图标</string>
     <string name="feat_apnEdit_hint">允许手动新增和修改 APN 接入点</string>
     <string name="enable_selected">启用已选</string>
     <string name="factory_reset">恢复原厂设置</string>
