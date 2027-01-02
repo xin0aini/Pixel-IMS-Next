@@ -645,7 +645,11 @@ object ComposeUi {
 
     @Composable
     private fun StatusCard(a: MainActivity, p: Pal, root: JSONObject, subs: List<JSONObject>) {
-        val target = subs.firstOrNull { !it.optBoolean("isDefaultData") }
+        // Only a SIM that wants Wi-Fi Calling can raise the red banner;
+        // SIMs that do not use it (cellular VoLTE is fine) stay green.
+        val target = subs.firstOrNull {
+            !it.optBoolean("isDefaultData") && a.wfcWanted(it)
+        } ?: subs.firstOrNull { !it.optBoolean("isDefaultData") }
         val dataSim = subs.firstOrNull { it.optBoolean("isDefaultData") }
         GlassCard(p) {
             if (target == null) {
@@ -654,7 +658,7 @@ object ComposeUi {
                 return@GlassCard
             }
             val tech = target.optInt("imsTech", -1)
-            val ok = target.optBoolean("imsRegistered") && (tech == 1 || tech == 2)
+            val ok = a.bannerOk(target)
             val techLabel = when {
                 subs.any { it.optInt("imsTech", -1) == 3 } -> "5G"
                 subs.any { it.optInt("imsTech", -1) == 0 } -> "4G"
@@ -697,8 +701,10 @@ object ComposeUi {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Pill(p, stringResource(
                             if (target.optBoolean("imsRegistered")) R.string.badge_ims_on
-                            else R.string.badge_ims_off), ok)
-                        if (ok) Pill(p, if (tech == 2)
+                            else R.string.badge_ims_off),
+                            target.optBoolean("imsRegistered"))
+                        if (target.optBoolean("imsRegistered") && (tech == 1 || tech == 2))
+                            Pill(p, if (tech == 2)
                             stringResource(R.string.via_cross_sim, dataSim?.optString("name") ?: "?")
                             else stringResource(R.string.via_wifi), true)
                     }
@@ -1145,7 +1151,7 @@ object ComposeUi {
                             if (reg) a.imsTechPublic(o.optInt("imsTech", -1))
                             else stringResource(R.string.tech_none), reg)
                         val iw = o.optJSONObject("iwlan")
-                        if (iw != null && !isData) {
+                        if (iw != null && !isData && a.wfcWanted(o)) {
                             val net = iw.optBoolean("networkConnected")
                             val epdg = iw.optBoolean("epdgConnected")
                             StatusRow(p, stringResource(R.string.iwlan_network),
@@ -1155,6 +1161,12 @@ object ComposeUi {
                                     iw.optString("ikeNetwork"))
                                 else stringResource(R.string.epdg_disconnected), epdg)
                         }
+                        Text(stringResource(R.string.pdn_diagnosis) + ": " +
+                                a.pdnDiagnosisText(o),
+                            fontSize = 13.sp,
+                            color = if (a.pdnDiagnosisNeutral(o)) p.sub
+                                else if (a.pdnDiagnosisOk(o)) p.ok else p.bad,
+                            modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             }

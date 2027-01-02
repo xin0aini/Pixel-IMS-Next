@@ -72,6 +72,17 @@
     <string name="tech_cross_sim">跨卡</string>
     <string name="tech_nr">5G</string>
     <string name="tech_3g">3G</string>
+    <string name="pdn_diagnosis">IMS 诊断</string>
+    <string name="pdn_ok_wifi">正常 — IMS 已通过 Wi-Fi/跨卡注册</string>
+    <string name="pdn_ok_cellular">正常 — IMS 已通过蜂窝网络注册</string>
+    <string name="pdn_cellular_wifi_rejected">蜂窝 IMS 已注册，但 Wi-Fi 路径被拒：有可用网络而 ePDG 隧道建不起来（IWLAN/IKEv2 层，可能是运营商地区/HSS 限制）</string>
+    <string name="pdn_data_no_network">卡在数据层：iwlan 没有可用网络，先检查 Wi-Fi/数据连接</string>
+    <string name="pdn_iwlan_ike_rejected">卡在 IWLAN/IKEv2 层：有可用网络但 ePDG 隧道被拒 — 运营商可能按位置/HSS 拒绝（地区限制、未开通 Wi-Fi 通话或 IMEI 白名单）</string>
+    <string name="pdn_sip_rejected">卡在 SIP/IMS 层：ePDG 隧道已通，但 IMS 注册被拒 — 可能是 HSS 未开通或 IMEI 白名单</string>
+    <string name="pdn_cellular_rejected">卡在蜂窝 IMS 层：已驻留网络但 IMS 未注册 — 可能是 IMS APN、HSS 未开通或 IMEI 白名单</string>
+    <string name="pdn_unknown">信息不足，无法判定卡在哪一层</string>
+    <string name="pdn_wfc_not_enabled">未启用 Wi-Fi 通话，不做 Wi-Fi 通话检查</string>
+    <string name="log_pdn_diagnosis">%1$s IMS 诊断：%2$s</string>
     <string name="error">出错了：%1$s</string>
 
     <string name="vpn">VPN</string>

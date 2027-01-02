@@ -97,6 +97,7 @@ public class MainActivity extends ComponentActivity {
     private IPrivService service;
     private boolean resumed;
     private String lastStatus;
+    private final java.util.Map<Integer, String> lastPdnDiag = new java.util.HashMap<>();
     private volatile JSONObject lastStatusJson;
 
     private final Shizuku.UserServiceArgs serviceArgs = new Shizuku.UserServiceArgs(
@@ -545,6 +546,7 @@ public class MainActivity extends ComponentActivity {
             main.post(() -> {
                 if (raw.equals(lastStatus)) return;
                 lastStatus = raw;
+                logPdnDiagnosisChanges(status);
                 render(status);
             });
         });
@@ -2232,7 +2234,7 @@ public class MainActivity extends ComponentActivity {
 
     private View buildBanner(JSONObject target, String dataSimName, boolean vpnBlocksIwlan, JSONArray subs) {
         int tech = target == null ? -1 : target.optInt("imsTech", -1);
-        boolean ok = target != null && target.optBoolean("imsRegistered") && (tech == 1 || tech == 2);
+        boolean ok = target != null && bannerOk(target);
 
         LinearLayout c = card(null);
         if (target == null) {
@@ -2266,9 +2268,10 @@ public class MainActivity extends ComponentActivity {
         LinearLayout badges = new LinearLayout(this);
         badges.setPadding(0, dp(6), 0, 0);
         TextView b1 = badge(target.optBoolean("imsRegistered")
-                ? getString(R.string.badge_ims_on) : getString(R.string.badge_ims_off), ok);
+                ? getString(R.string.badge_ims_on) : getString(R.string.badge_ims_off),
+                target.optBoolean("imsRegistered"));
         badges.addView(b1);
-        if (ok) {
+        if (target.optBoolean("imsRegistered") && (tech == 1 || tech == 2)) {
             TextView b2 = badge(tech == 2
                     ? getString(R.string.via_cross_sim, dataSimName)
                     : getString(R.string.via_wifi), true);
@@ -2312,6 +2315,14 @@ public class MainActivity extends ComponentActivity {
         // reject an outgoing call by location ("Wi-Fi calling is not supported in this
         // area"), so surface the Wi-Fi Calling / roaming problems even when IMS is up.
         List<String> problems = new ArrayList<>();
+        if (!wfcWanted(target)) {
+            for (String p : problems) {
+                TextView t = text("·  " + p, 13, R.color.text, false);
+                t.setPadding(0, dp(4), 0, 0);
+                c.addView(t);
+            }
+            return c;
+        }
         for (WfcDiagnosis.Problem p : WfcDiagnosis.diagnose(
                 target.has("wfcEnabled"), target.optBoolean("wfcEnabled"),
                 target.has("wfcRoamingEnabled"), target.optBoolean("wfcRoamingEnabled"),
@@ -2342,10 +2353,9 @@ public class MainActivity extends ComponentActivity {
                 problems.add(getString(R.string.problem_carrier));
             }
             if (vpnBlocksIwlan) problems.add(getString(R.string.problem_vpn));
-            JSONObject iw = target.optJSONObject("iwlan");
-            if (iw != null && !iw.optBoolean("networkConnected")) problems.add(getString(R.string.problem_iwlan_network));
-            if (iw != null && iw.optBoolean("networkConnected") && !iw.optBoolean("epdgConnected")) {
-                problems.add(getString(R.string.problem_epdg));
+            if (pdnLayer(target) != WfcDiagnosis.PdnLayer.OK_WIFI) {
+                problems.add(getString(R.string.pdn_diagnosis) + ": "
+                        + pdnDiagnosisText(target));
             }
             if (problems.isEmpty()) problems.add(getString(R.string.problem_none));
         }
@@ -2447,12 +2457,18 @@ public class MainActivity extends ComponentActivity {
         c.addView(statusRow(getString(R.string.ims), reg ? imsTech(tech) : getString(R.string.tech_none), reg));
         // The data SIM registers IMS on its own cellular network, so its iwlan state is irrelevant.
         JSONObject iw = o.optJSONObject("iwlan");
-        if (iw != null && !isData) {
+        if (iw != null && !isData && wfcWanted(o)) {
             boolean net = iw.optBoolean("networkConnected");
             boolean epdg = iw.optBoolean("epdgConnected");
             c.addView(statusRow(getString(R.string.iwlan_network), getString(net ? R.string.available : R.string.unavailable), net));
             c.addView(statusRow(getString(R.string.epdg_tunnel), epdg ? getString(R.string.epdg_connected, iw.optString("ikeNetwork")) : getString(R.string.epdg_disconnected), epdg));
         }
+        TextView diag = text(getString(R.string.pdn_diagnosis) + ": "
+                + pdnDiagnosisText(o), 13,
+                pdnDiagnosisNeutral(o) ? R.color.subtext
+                        : pdnDiagnosisOk(o) ? R.color.ok : R.color.bad, false);
+        diag.setPadding(0, dp(6), 0, 0);
+        c.addView(diag);
         return c;
     }
 
@@ -3088,6 +3104,106 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
+    /** IMS PDN failure layer for one SIM entry from the status dump. */
+    private WfcDiagnosis.PdnLayer pdnLayer(JSONObject o) {
+        JSONObject iw = o.optJSONObject("iwlan");
+        String serving = o.optString("servingOperator", "");
+        return WfcDiagnosis.classifyPdn(
+                o.optBoolean("imsRegistered"), o.optInt("imsTech", -1),
+                iw != null, iw != null && iw.optBoolean("networkConnected"),
+                iw != null && iw.optBoolean("epdgConnected"),
+                serving != null && !serving.isEmpty());
+    }
+
+    /**
+     * Whether this SIM is meant to use Wi-Fi Calling at all. Some SIMs (e.g. a
+     * roaming card happily on cellular VoLTE) never use it, so a missing ePDG
+     * tunnel is not a failure for them and must not raise the red banner or
+     * the PDN diagnosis. Desired state wins: the last-settings snapshot's
+     * per-SIM wfcEnabled, then its vowifi feature selection. With no desired
+     * state recorded, fall back to the SIM's current Wi-Fi Calling setting,
+     * then to carrier config allowing WFC plus vowifi being effective.
+     */
+    public boolean wfcWanted(JSONObject o) {
+        JSONObject entry = desiredSimEntry(o);
+        if (entry != null) {
+            if (entry.has("wfcEnabled")) return entry.optBoolean("wfcEnabled");
+            JSONObject feats = entry.optJSONObject("features");
+            if (feats != null && feats.has("vowifi")) return feats.optBoolean("vowifi");
+        }
+        if (o.has("wfcEnabled")) return o.optBoolean("wfcEnabled");
+        if (!o.optBoolean("wfcAvailable")) return false;
+        JSONObject feats = o.optJSONObject("features");
+        if (feats != null && feats.has("vowifi")) return feats.optBoolean("vowifi");
+        for (String id : o.optString("effectiveFeatures", "").split(" · ")) {
+            if ("vowifi".equals(id.trim())) return true;
+        }
+        return false;
+    }
+
+    /** Snapshot entry for this SIM, by subId, then by slot (subIds change on swap). */
+    private JSONObject desiredSimEntry(JSONObject o) {
+        JSONObject subs = loadLastSettings().optJSONObject("subs");
+        if (subs == null) return null;
+        JSONObject entry = subs.optJSONObject(String.valueOf(o.optInt("subId")));
+        if (entry != null) return entry;
+        String slot = o.optString("slot", "");
+        if (slot.isEmpty()) return null;
+        java.util.Iterator<String> keys = subs.keys();
+        while (keys.hasNext()) {
+            JSONObject e = subs.optJSONObject(keys.next());
+            if (e != null && slot.equals(e.optString("slot", ""))) return e;
+        }
+        return null;
+    }
+
+    /** Home banner is green when WFC is registered, or not wanted on this SIM. */
+    public boolean bannerOk(JSONObject o) {
+        if (!wfcWanted(o)) return true;
+        int tech = o.optInt("imsTech", -1);
+        return o.optBoolean("imsRegistered") && (tech == 1 || tech == 2);
+    }
+
+    /** Diagnosis row is informational, not a failure, when WFC is not wanted. */
+    public boolean pdnDiagnosisNeutral(JSONObject o) {
+        return !wfcWanted(o);
+    }
+
+    public String pdnDiagnosisText(JSONObject o) {
+        if (!wfcWanted(o)) return getString(R.string.pdn_wfc_not_enabled);
+        switch (pdnLayer(o)) {
+            case OK_WIFI: return getString(R.string.pdn_ok_wifi);
+            case OK_CELLULAR: return getString(R.string.pdn_ok_cellular);
+            case CELLULAR_OK_WIFI_REJECTED:
+                return getString(R.string.pdn_cellular_wifi_rejected);
+            case DATA_NO_NETWORK: return getString(R.string.pdn_data_no_network);
+            case IWLAN_IKE_REJECTED: return getString(R.string.pdn_iwlan_ike_rejected);
+            case SIP_IMS_REJECTED: return getString(R.string.pdn_sip_rejected);
+            case CELLULAR_IMS_REJECTED:
+                return getString(R.string.pdn_cellular_rejected);
+            default: return getString(R.string.pdn_unknown);
+        }
+    }
+
+    public boolean pdnDiagnosisOk(JSONObject o) {
+        return !wfcWanted(o) || WfcDiagnosis.pdnOk(pdnLayer(o));
+    }
+
+    /** Logs each SIM's diagnosis once per change, so a screenshot of the log
+     *  tab shows which layer failed and when it moved. */
+    private void logPdnDiagnosisChanges(JSONObject status) {
+        JSONArray subs = status.optJSONArray("subs");
+        for (int i = 0; subs != null && i < subs.length(); i++) {
+            JSONObject o = subs.optJSONObject(i);
+            if (o == null || !wfcWanted(o)) continue;
+            String layer = pdnLayer(o).name();
+            if (!layer.equals(lastPdnDiag.put(o.optInt("subId"), layer))) {
+                appendLog(getString(R.string.log_pdn_diagnosis,
+                        o.optString("name"), pdnDiagnosisText(o)));
+            }
+        }
+    }
+
     public String[] problemsFor(String statusJson) {
         try {
             JSONObject s = new JSONObject(statusJson);
@@ -3098,11 +3214,15 @@ public class MainActivity extends ComponentActivity {
             for (int i = 0; vpns != null && i < vpns.length(); i++) {
                 if (vpns.optJSONObject(i).optBoolean("coversUid1000")) vpnBlocks = true;
             }
+            // Warn about the first non-data SIM that actually wants Wi-Fi
+            // Calling; SIMs that do not use it never raise WFC problems.
             for (int i = 0; subs != null && i < subs.length(); i++) {
                 JSONObject o = subs.optJSONObject(i);
-                if (o != null && !o.optBoolean("isDefaultData") && target == null) target = o;
+                if (o == null || o.optBoolean("isDefaultData")) continue;
+                if (target == null) target = o;
+                if (wfcWanted(o)) { target = o; break; }
             }
-            if (target == null) return new String[0];
+            if (target == null || !wfcWanted(target)) return new String[0];
             int tech = target.optInt("imsTech", -1);
             boolean ok = target.optBoolean("imsRegistered") && (tech == 1 || tech == 2);
             List<String> problems = new ArrayList<>();
@@ -3125,9 +3245,10 @@ public class MainActivity extends ComponentActivity {
                 if (!target.optBoolean("crossSim")) problems.add(getString(R.string.problem_cross_sim));
                 if (target.has("crossSimAvailable") && !target.optBoolean("crossSimAvailable")) problems.add(getString(R.string.problem_carrier));
                 if (vpnBlocks) problems.add(getString(R.string.problem_vpn));
-                JSONObject iw = target.optJSONObject("iwlan");
-                if (iw != null && !iw.optBoolean("networkConnected")) problems.add(getString(R.string.problem_iwlan_network));
-                if (iw != null && iw.optBoolean("networkConnected") && !iw.optBoolean("epdgConnected")) problems.add(getString(R.string.problem_epdg));
+                if (pdnLayer(target) != WfcDiagnosis.PdnLayer.OK_WIFI) {
+                    problems.add(getString(R.string.pdn_diagnosis) + ": "
+                            + pdnDiagnosisText(target));
+                }
                 if (problems.isEmpty()) problems.add(getString(R.string.problem_none));
             }
             return problems.toArray(new String[0]);

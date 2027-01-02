@@ -19,7 +19,10 @@ the following upstream projects:
   IMS/APN feature matrix (VoLTE/VoWiFi/VoNR/ViLTE/UT/USSD/5G) used as a
   feature reference. No source code was copied; the feature catalog in
   `ImsFeatures.java` is original code against public Android CarrierConfig
-  keys. Its carrier APN database (extracted from vendor firmware) is
+  keys. The IMS PDN failure-layer diagnosis (IWLAN/IKEv2 vs SIP/IMS vs
+  cellular) follows an idea from its v1.2.5 release, reimplemented from
+  scratch in `WfcDiagnosis.java`. Its carrier APN database (extracted
+  from vendor firmware) is
   **not** included; the built-in carrier database below is generated from
   public AOSP data instead.
 - **carrier-ims-for-pixel** by ryfineZ (Apache License 2.0) —

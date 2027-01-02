@@ -6,6 +6,12 @@ workflow builds the signed APK with that version name, and `versionCode` is
 derived from it (0.1.0 → 100, 0.1.1 → 101) so updates install over the
 previous version.
 
+## 未发布（test 待推）
+
+- IMS PDN 失败根因诊断：按现有状态信号（IMS 注册/技术、iwlan 网络、ePDG 隧道、驻留网络）逐卡判定卡在哪一层——数据层无可用网络、IWLAN/IKEv2 层 ePDG 被拒（提示地区/HSS/IMEI 白名单）、SIP/IMS 层注册被拒、蜂窝 IMS 层未注册，或蜂窝已注册但 Wi-Fi 路径被拒；主页问题行、SIM 页状态卡与日志（变化时记录）同步显示，中英双语。思路来自 pixel-ims-apn-tuner v1.2.5（MIT，已标注），自有实现，不引入其运营商库，无新增权限。
+
+- 不使用 Wi-Fi 通话的卡不再报警：主页横幅、问题行与 IMS 诊断只针对已启用 Wi-Fi 通话/VoWiFi 的卡（按每卡期望状态判定）；未启用的卡（如蜂窝 VoLTE 正常的漫游卡）主页显示「功能正常」，SIM 页诊断行灰色显示「未启用 Wi-Fi 通话，不做 Wi-Fi 通话检查」，不显示 iwlan/ePDG 状态行。
+
 ## 0.1.41-test — 2026-12-27
 
 - 修复运营商补全 StackOverflowError（bundleWithFill 自我递归，改为 ImsFeatures.bundleFor）；APN 写入改走 broker 采用 shell 权限身份（含 WRITE_APN_SETTINGS）并回读验证，仍失败时档案卡显示失败状态并提供复制 APN 参数/跳转系统 APN 设置手动添加，不再假报已验证；补全失败不再标记观察中/已验证，同版本不重复重试、更新后自动重试；移除 QUERY_ALL_PACKAGES 权限（改用 launcher 可见性声明），降低 Play Protect 警告触发因素。

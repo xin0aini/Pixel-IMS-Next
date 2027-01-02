@@ -2,9 +2,9 @@
   "pixel-ims-apn-tuner": {
     "repo": "4plashy-disprized/pixel-ims-apn-tuner",
     "license": "MIT",
-    "pinned_commit": "02f9ed9",
-    "pinned_release": "1.2.3",
-    "integration": "feature catalog + captive-portal presets ported; carrier APN database not yet vendored"
+    "pinned_commit": "971317a",
+    "pinned_release": "1.2.5",
+    "integration": "feature catalog + captive-portal presets + IMS PDN diagnosis idea reimplemented; carrier APN database not vendored (option C)"
   },
   "carrier-ims-for-pixel": {
     "repo": "ryfineZ/carrier-ims-for-pixel",
